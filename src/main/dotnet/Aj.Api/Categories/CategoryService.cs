@@ -52,9 +52,11 @@ public sealed class CategoryService(AjDbContext db)
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23503" })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+               { SqlState: "23503" or "23001" })
         {
-            // 23503 = foreign_key_violation — kategoria ma produkty (jak DataIntegrityViolation w Javie).
+            // 23503 = foreign_key_violation, 23001 = restrict_violation (DeleteBehavior.Restrict).
+            // Kategoria ma produkty — jak DataIntegrityViolation w Javie → 409.
             throw new CategoryHasProductsException(id);
         }
     }

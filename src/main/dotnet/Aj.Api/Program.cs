@@ -2,6 +2,7 @@ using System.Text.Json;
 using Aj.Api.Categories;
 using Aj.Api.Core.Error;
 using Aj.Api.Data;
+using Aj.Api.Products;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Metrics;
@@ -24,8 +25,13 @@ builder.Services.AddDbContext<AjDbContext>((sp, opt) =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
        .AddInterceptors(sp.GetRequiredService<AuditInterceptor>()));
 
+// NpgsqlDataSource dla zapytań Dapper (filtry JSONB w DbProductQueryService).
+builder.Services.AddNpgsqlDataSource(builder.Configuration.GetConnectionString("Default")!);
+
 // Serwisy domenowe (odpowiednik @Service w Javie).
 builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<DbProductQueryService>();
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.

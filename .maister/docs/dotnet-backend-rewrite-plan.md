@@ -149,6 +149,36 @@ Zweryfikowano: oba backendy zwracają ten sam czas lokalny, identyczny format.
 
 **Stan kroku 3: KOMPLETNY** (Categories pełny, parytet z Javą zweryfikowany na żywo).
 
+### Krok 4 — pion Products + filtry JSONB (Dapper) (✅ ZWERYFIKOWANY NA ŻYWO, 19/19)
+Najtrudniejszy pion: CRUD + relacja Category + dynamiczne filtry JSONB.
+
+Utworzono w `Products/`:
+- Create/UpdateProductRequest + walidatory (FluentValidation = adnotacje Javy,
+  w tym regex photoUrl ^https?://.* i Positive na price).
+- ProductResponse (zagnieżdżony CategoryResponse + pluginData), ProductService (CRUD,
+  relacja Category przez Include, 404 dla product i category).
+- **DbProductQueryService (Dapper)** — odpowiednik jOOQ: JOIN products+categories,
+  filtr category/search (ILIKE), sort whitelist (name/price/sku/createdAt, domyślnie
+  created_at DESC), pluginFilters. Format filtra {pluginId}:{jsonPath}:{op}:{val},
+  operatory eq/gt/lt/exists/bool. BEZPIECZEŃSTWO: pluginId/jsonPath walidowane regexem
+  ^[a-zA-Z0-9_.-]+$ (idą do treści SQL), wartości jako parametry Dapper.
+- ProductEndpoints (5 REPR: List z query params, Get, Create(201), Update, Delete(204)).
+- Pakiet Npgsql.DependencyInjection (NpgsqlDataSource dla Dappera).
+
+Naprawione w trakcie:
+- DeleteBehavior.Restrict generuje SqlState **23001** (restrict_violation), nie 23503.
+  CategoryService łapie teraz oba kody → 409 przy usuwaniu kategorii z produktem.
+
+Zweryfikowane na żywo (Java 8080 / .NET 8081):
+- **Testy kontraktu: 19/19 PASS** (Categories + Products komplet).
+- **Filtry JSONB porównane 1:1 z Javą**: bool(true/false), gt, lt, eq, exists,
+  search, category — wszystkie identyczne wyniki.
+- Sort: zgodny dla unikalnych wartości. Przy REMISIE ceny (2 produkty po 179.99)
+  kolejność różni się — to brak tie-breakera (Java też go nie ma, parseSortField =
+  jedno pole), artefakt bazy nie kontraktu. Zachowanie wierne Javie (bez tie-breakera).
+
+**Stan kroku 4: KOMPLETNY** (Products + filtry JSONB, parytet z Javą zweryfikowany).
+
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
   na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.
