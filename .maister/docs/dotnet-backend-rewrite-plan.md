@@ -81,6 +81,42 @@ Zweryfikowane na żywo (port **8081** wg planu współistnienia):
 
 **Stan kroku 1: KOMPLETNY** (szkielet + health zielony, parytet weryfikowalny na 8081).
 
+### Konwencja struktury katalogów (wierność Javie)
+Decyzja: foldery .NET odwzorowują pakiety Javy (feature-based, nie warstwowo).
+Mapowanie pakiet→folder:
+- `api/` → `Api/`, `category/` → `Categories/`, `product/` → `Products/`
+- `core/` → `Core/`, `core/error/` → `Core/Error/`, `core/plugin/` → `Core/Plugin/`
+- Folder=namespace; **liczba mnoga** dla Categories/Products — bo w C# namespace o tej
+  samej nazwie co klasa (Category/Product) koliduje (Java tego nie ma: pakiet lowercase).
+- Bez odpowiednika w Javie (artefakty EF): `Data/` (DbContext, interceptor, seed),
+  `Migrations/`. `Program.cs` = `AjApplication.java`.
+
+### Krok 2 — EF Migrations + warstwa danych (✅ ZWERYFIKOWANY NA ŻYWO)
+Baza .NET: **aj_dotnet** (osobna od Javowej `aj`); seed odtworzony (decyzje ustalone).
+
+Utworzono:
+- Encje (wg struktury wyżej): `Categories/Category`, `Products/Product`,
+  `Core/BaseEntity`, `Core/Plugin/{PluginDescriptor,PluginObject,EntityType}`.
+- `Data/AjDbContext`: mapowanie 1:1 na schemat Liquibase — sekwencje (increment 1),
+  JSONB (plugin_data/manifest/data), unikalne klucze, FK (DeleteBehavior.Restrict —
+  brak kaskady, 409 obsłuży serwis), wszystkie indeksy (w tym entity-binding),
+  enum jako string, **updated_at jako concurrency token** (= @Version).
+  **timestamp without time zone** wymuszony na kolumnach czasowych (zgodność z Java
+  LocalDateTime — Npgsql domyślnie dałby timestamptz).
+- `Data/AuditInterceptor`: created_at/updated_at (= @CreatedDate/@Version);
+  DateTimeKind.Unspecified (wymóg Npgsql dla timestamp without time zone).
+- `Data/SeedData` + HasData: 5 kategorii + 14 produktów (= Liquibase 003).
+- Migracja `InitialSchema` + ręczny GIN na plugin_data (EF nie generuje GIN).
+- `dotnet-ef` 9.0.8 jako narzędzie lokalne (.config/dotnet-tools.json).
+
+Zweryfikowane na żywo (porównanie aj ↔ aj_dotnet):
+- **Wszystkie 4 tabele: kolumny IDENTYCZNE** (typ, nullability) — w tym timestamp fix.
+- Indeksy zgodne (unikalne, FK, GIN, 4× entity-binding); różni się tylko nazwa PK
+  (PK_categories vs categories_pkey — kosmetyka EF vs Postgres, bez wpływu na kontrakt).
+- Seed: 5 kategorii + 14 produktów, te same nazwy.
+
+**Stan kroku 2: KOMPLETNY** (schemat .NET wiernie odtworzony, zweryfikowany diffem).
+
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
   na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.

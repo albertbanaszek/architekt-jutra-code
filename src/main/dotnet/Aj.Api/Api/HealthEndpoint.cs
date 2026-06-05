@@ -1,6 +1,6 @@
 using FastEndpoints;
 
-namespace Aj.Api.Features.Health;
+namespace Aj.Api.Api;
 
 /// <summary>
 /// GET /api/health → {"status":"UP"} — odpowiednik HealthController w Javie.

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Aj.Api.Data;
 using FastEndpoints;
+using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -8,6 +10,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 // FastEndpoints (REPR — zamiast klasycznych kontrolerów).
 builder.Services.AddFastEndpoints();
+
+// EF Core + Npgsql na osobną bazę .NET (aj_dotnet). Interceptor audytu ustawia
+// created_at/updated_at (odpowiednik @CreatedDate/@Version w Javie).
+builder.Services.AddSingleton<AuditInterceptor>();
+builder.Services.AddDbContext<AjDbContext>((sp, opt) =>
+    opt.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+       .AddInterceptors(sp.GetRequiredService<AuditInterceptor>()));
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.
