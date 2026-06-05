@@ -58,10 +58,36 @@ Utworzono `contract/contract-tests/`:
 
 **Stan kroku 0: KOMPLETNY.** Fundament gotowy (kontrakt + testy parytetu na Javie).
 
-**Następne (krok 1+)**: szkielet projektu .NET 9 (FastEndpoints, EF Core+Npgsql, OTel,
-SPA fallback) → `GET /api/health` zielony; potem porty/przełącznik dev i kolejne piony
-(Categories jako pierwszy, weryfikowany tym samym `categories.hurl`/`run-curl.sh` na 8081).
-Pozostałe piony dopisać do contract-tests: products, plugins, plugin-data, plugin-objects.
+### Krok 1 — szkielet .NET 9 (✅ ZWERYFIKOWANY NA ŻYWO)
+Środowisko: **.NET SDK 9.0.314** dostępny.
+
+Utworzono `src/main/dotnet/Aj.Api/` (projekt `Microsoft.NET.Sdk.Web`, net9.0)
+— obok `src/main/java` i `src/main/frontend`, spójnie ze strukturą repo:
+- Pakiety: **FastEndpoints 8.1.0**, **Npgsql.EntityFrameworkCore.PostgreSQL 9.0.4** +
+  EF Design 9.0.8, **Dapper 2.1.79**, **OpenTelemetry** (Hosting/AspNetCore/EFCore/OTLP).
+  Uwaga: EF/Npgsql 10.x są dla net10 — przypięto linię 9.x.
+- `Program.cs`: FastEndpoints; **camelCase JSON** (kluczowe dla zgodności z Jackson);
+  OTel traces+metrics (OTLP tylko gdy `OTEL_EXPORTER_OTLP_ENDPOINT`); SPA fallback
+  (`UseStaticFiles` + `MapFallbackToFile`); `public partial class Program` dla testów.
+- `Features/Health/HealthEndpoint.cs`: `GET /api/health` → `{"status":"UP"}` (wzorzec REPR).
+- `src/main/dotnet/.gitignore`: bin/, obj/.
+
+Zweryfikowane na żywo (port **8081** wg planu współistnienia):
+- `dotnet build` → 0 błędów; app startuje, `Now listening on http://localhost:8081`.
+- `GET /api/health` → `{"status":"UP"}` (200, camelCase, content-type application/json).
+- **Test parytetu**: `BASE=http://localhost:8081 run-curl.sh` → health 2/2 PASS,
+  categories FAIL (`POST → 405`, brak endpointu) — mechanizm wykrywania braków DZIAŁA:
+  czerwone testy = precyzyjna lista TODO dla .NET.
+
+**Stan kroku 1: KOMPLETNY** (szkielet + health zielony, parytet weryfikowalny na 8081).
+
+**Następne (krok 2-3)**:
+- Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
+  na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.
+- Krok 3: pion **Categories** (encja, DbContext, FastEndpoints CRUD, FluentValidation,
+  exception→ErrorResponse) → zazielenić `categories` w `run-curl.sh` na 8081.
+- Dopisać do contract-tests pozostałe piony: products, plugins, plugin-data, plugin-objects.
+- Przełącznik dev: `start-dev.sh --backend=java|dotnet` + Vite proxy port z env.
 
 ## Decyzje (ustalone z właścicielem)
 
@@ -336,9 +362,11 @@ we frontendzie i wtyczkach. Możliwe, bo frontend woła wyłącznie względne `/
 ### Struktura repo (Java nietknięta)
 ```
 architekt-jutra-code/
-├── src/                  ← backend Java (Spring Boot) — bez zmian
-├── backend-dotnet/       ← NOWY backend .NET 9 (osobny katalog, osobne narzędzia)
-├── src/main/frontend/    ← współdzielony host-frontend — bez zmian
+├── src/main/
+│   ├── java/             ← backend Java (Spring Boot) — bez zmian
+│   ├── dotnet/Aj.Api/    ← NOWY backend .NET 9 (obok java, spójnie ze strukturą)
+│   ├── frontend/         ← współdzielony host-frontend — bez zmian
+│   └── resources/        ← zasoby Javy (Liquibase, application.properties)
 ├── plugins/              ← współdzielone wtyczki — bez zmian
 ├── contract/
 │   ├── openapi.yaml          ← źródło prawdy (generowane z Javy, commitowane)
