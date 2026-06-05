@@ -6,3 +6,4 @@ obj/
 # Rider / VS
 .idea/
 .vs/
+wwwroot/

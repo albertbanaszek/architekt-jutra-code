@@ -248,11 +248,40 @@ Zweryfikowane na żywo (Java 8080 / .NET 8081):
 **Stan kroku 7: KOMPLETNY. WARSTWA API KOMPLETNA** — wszystkie endpointy z rozdz. 1
 zaimplementowane i zweryfikowane parytetem z Javą (66/66).
 
-### Pozostało
-- Krok końcowy E2E: host-frontend (React) + wtyczki (warehouse, box-size) przeciw .NET
-  na 8081 — przeklikać realnie. Wymaga przełącznika dev (start-dev.sh --backend / Vite
-  proxy port z env) — patrz rozdz. 12.
-- Opcjonalnie: pliki *.hurl (obecnie pokrycie przez run-curl.sh).
+### Krok końcowy — E2E z frontendem i wtyczkami (✅ ZWERYFIKOWANY)
+Przełącznik dev + weryfikacja pełnego stosu przeciw .NET.
+
+Zmiany:
+- `vite.config.ts`: proxy `/api` czyta port z env `BACKEND_PORT` (domyślnie 8080).
+- `start-dev.sh`: flaga `--backend=java|dotnet`. dotnet → port 8081, uruchamia
+  `dotnet run` + frontend hosta w trybie dev (Vite proxy → 8081) + wtyczki.
+  java → bez zmian (Spring Boot 8080, frontend ze static).
+- `src/main/dotnet/.gitignore`: + wwwroot/ (artefakt buildu frontendu).
+
+Zweryfikowane na żywo (frontend zbudowany → wwwroot .NET, serwer 8081):
+- **Stos SPA+SDK+API: 12/12 OK** — `/` i `/products` → index.html (MapFallbackToFile);
+  `/assets/plugin-sdk.js` (JS) i plugin-ui.css serwowane; `/api/*` działa; seed 14
+  produktów; `/api/products/999999` → 404 JSON (NIE przechwycone przez SPA fallback).
+- **Realny flow wtyczek: 11/11 OK** — rejestracja prawdziwych manifestów warehouse +
+  box-size; warehouse w menu (extensionPoints); warehouse stock object z entity binding
+  (save+list+odczyt); host-rendered filter (pluginFilter=warehouse:stock:bool:true);
+  box-size plugin-data (wymiary). To dokładnie operacje SDK (postMessage→host→API).
+
+Tryb produkcyjny .NET: frontend buduje się do wwwroot (cp z resources/static albo
+zmiana outDir), .NET serwuje SPA+API z jednego portu — jak Spring Boot ze static.
+
+## ════════ MIGRACJA WARSTWY API KOMPLETNA ════════
+Wszystkie endpointy odtworzone, 66/66 testów kontraktu PASS na obu backendach,
+E2E z frontendem i wtyczkami zweryfikowane. Frontend i wtyczki działają przeciw .NET
+bez zmian (gadają względnym /api; kontrakt: ścieżki, kształty, kody, SPA routing,
+serwowanie SDK — wszystko zgodne z Javą).
+
+### Opcjonalne / przyszłe
+- Cutover: po decyzji biznesowej usunąć Javę (src/main/java, Liquibase, baza aj),
+  przenieść generację openapi.yaml na .NET (Swashbuckle/NSwag) — patrz rozdz. 13f.
+- Automatyzacja buildu frontendu do wwwroot .NET (odpowiednik frontend-maven-plugin).
+- OTel collector w compose (eksport traces/metrics).
+- Pliki *.hurl (obecnie pokrycie przez run-curl.sh; oba w contract-tests).
 
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)

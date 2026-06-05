@@ -9,8 +9,10 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // Port backendu z env BACKEND_PORT (domyślnie 8080 = Java; 8081 = .NET).
+      // Umożliwia przełączanie frontendu między backendami bez zmian w kodzie.
       '/api': {
-        target: 'http://localhost:8080',
+        target: `http://localhost:${process.env.BACKEND_PORT ?? '8080'}`,
         changeOrigin: true,
       },
     },
