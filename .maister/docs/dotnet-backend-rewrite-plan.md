@@ -179,6 +179,31 @@ Zweryfikowane na żywo (Java 8080 / .NET 8081):
 
 **Stan kroku 4: KOMPLETNY** (Products + filtry JSONB, parytet z Javą zweryfikowany).
 
+### Krok 5 — pion Plugins (descriptor) (✅ ZWERYFIKOWANY NA ŻYWO, 36/36)
+Zarządzanie deskryptorami wtyczek: manifest (upsert), enable/disable, list-only-enabled.
+
+Utworzono w `Core/Plugin/`:
+- PluginResponse (+From: wyciąga extensionPoints z manifestu JSONB, mapuje JsonElement),
+  SetEnabledRequest, PluginDescriptorService (upload z walidacją, findAllEnabled,
+  findById/findEnabledOrThrow, delete, setEnabled), PluginEndpoints (5 REPR).
+- GlobalExceptionHandler: dodano **ArgumentException → 400** (= Javowy
+  IllegalArgumentException). Walidacje manifestu (pluginId regex ^[a-zA-Z0-9_-]+$,
+  name niepuste, url HTTP(S)) rzucają ArgumentException → 400.
+
+KLUCZOWA NAPRAWA (dotyczy też kroków 6-7): **EnableDynamicJson() na NpgsqlDataSource**.
+Bez tego Npgsql nie potrafi zapisać Dictionary<string,object> do kolumny jsonb
+(InvalidCastException). Teraz jeden współdzielony NpgsqlDataSource (EF + Dapper) z
+dynamic JSON — obsługuje manifest, plugin_data, plugin_objects.data.
+
+Rozszerzono `contract-tests/run-curl.sh` o sekcję plugins (17 asercji: manifest upsert,
+extensionPoints, enable/disable + list-only-enabled, walidacje 400×3, delete, 404).
+
+Zweryfikowane na żywo (Java 8080 / .NET 8081):
+- **Testy kontraktu: 36/36 PASS** na obu backendach (Categories + Products + Plugins).
+- PluginResponse (z zagnieżdżonym extensionPoints) **IDENTYCZNY** Java vs .NET.
+
+**Stan kroku 5: KOMPLETNY** (Plugins descriptor, parytet z Javą zweryfikowany).
+
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
   na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.

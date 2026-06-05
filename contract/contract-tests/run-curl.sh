@@ -90,6 +90,52 @@ check "DELETE kategorii (pusta) → 204" "204" "$c"
 c=$(code GET "/api/categories/$CAT_ID")
 check "GET po usunięciu → 404" "404" "$c"
 
+# ── plugins (descriptor: manifest, enable/disable, list-only-enabled) ──
+echo "plugins:"
+PID="ct-plugin-$MARK"
+MANIFEST="{\"name\":\"CT Plugin\",\"version\":\"1.0.0\",\"url\":\"http://localhost:9999\",\"description\":\"ct\",\"extensionPoints\":[{\"type\":\"menu.main\",\"label\":\"CT\",\"path\":\"/\"}]}"
+
+c=$(code PUT "/api/plugins/$PID/manifest" "$MANIFEST")
+check "PUT manifest → 200" "200" "$c"
+check "id echo" "$PID" "$(jq -r '.id' /tmp/ct-body.json)"
+check "name z manifestu" "CT Plugin" "$(jq -r '.name' /tmp/ct-body.json)"
+check "enabled domyślnie true" "true" "$(jq -r '.enabled' /tmp/ct-body.json)"
+check "extensionPoints[0].type" "menu.main" "$(jq -r '.extensionPoints[0].type' /tmp/ct-body.json)"
+
+c=$(code GET "/api/plugins/$PID")
+check "GET by id → 200" "200" "$c"
+
+c=$(code GET "/api/plugins")
+check "LIST zawiera mój plugin" "1" "$(jq -r --arg id "$PID" '[.[]|select(.id==$id)]|length' /tmp/ct-body.json)"
+
+# PATCH enabled=false → znika z listy (tylko enabled)
+c=$(code PATCH "/api/plugins/$PID/enabled" '{"enabled":false}')
+check "PATCH enabled=false → 200" "200" "$c"
+check "enabled=false w odpowiedzi" "false" "$(jq -r '.enabled' /tmp/ct-body.json)"
+c=$(code GET "/api/plugins")
+check "LIST NIE zawiera wyłączonego" "0" "$(jq -r --arg id "$PID" '[.[]|select(.id==$id)]|length' /tmp/ct-body.json)"
+# GET by id nadal działa (findById nie filtruje po enabled)
+c=$(code GET "/api/plugins/$PID")
+check "GET by id wyłączonego → 200" "200" "$c"
+
+# walidacje manifestu → 400
+c=$(code PUT "/api/plugins/zły%20id/manifest" "$MANIFEST")
+check "zły pluginId → 400" "400" "$c"
+c=$(code PUT "/api/plugins/ct-noname-$MARK/manifest" '{"url":"http://x"}')
+check "brak name → 400" "400" "$c"
+c=$(code PUT "/api/plugins/ct-badurl-$MARK/manifest" '{"name":"X","url":"ftp://x"}')
+check "zły url → 400" "400" "$c"
+
+# upsert: ponowny PUT aktualizuje
+c=$(code PUT "/api/plugins/$PID/manifest" "$MANIFEST")
+check "PUT ponownie (upsert) → 200" "200" "$c"
+
+# cleanup plugin
+c=$(code DELETE "/api/plugins/$PID")
+check "DELETE plugin → 204" "204" "$c"
+c=$(code GET "/api/plugins/$PID")
+check "GET po usunięciu → 404" "404" "$c"
+
 rm -f /tmp/ct-body.json
 echo ""
 echo "─────────────────────────────"

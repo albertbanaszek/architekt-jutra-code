@@ -19,6 +19,8 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         {
             EntityNotFoundException => (StatusCodes.Status404NotFound, ex.Message),
             BusinessConflictException => (StatusCodes.Status409Conflict, ex.Message),
+            // ArgumentException → 400 (odpowiednik Javowego IllegalArgumentException w GlobalExceptionHandler).
+            ArgumentException => (StatusCodes.Status400BadRequest, ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };
 

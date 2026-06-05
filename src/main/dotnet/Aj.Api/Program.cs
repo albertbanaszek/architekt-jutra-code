@@ -5,6 +5,7 @@ using Aj.Api.Data;
 using Aj.Api.Products;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -18,20 +19,26 @@ builder.Services.AddFastEndpoints();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// EF Core + Npgsql na osobną bazę .NET (aj_dotnet). Interceptor audytu ustawia
+// NpgsqlDataSource z EnableDynamicJson() — wymagane, by zapisywać/czytać
+// Dictionary<string,object> do kolumn JSONB (manifest, plugin_data, plugin_objects.data).
+// Bez tego Npgsql nie potrafi związać Dictionary z parametrem typu jsonb.
+// Współdzielony przez EF Core i Dapper (filtry JSONB).
+builder.Services.AddNpgsqlDataSource(
+    builder.Configuration.GetConnectionString("Default")!,
+    b => b.EnableDynamicJson());
+
+// EF Core na współdzielonym data source. Interceptor audytu ustawia
 // created_at/updated_at (odpowiednik @CreatedDate/@Version w Javie).
 builder.Services.AddSingleton<AuditInterceptor>();
 builder.Services.AddDbContext<AjDbContext>((sp, opt) =>
-    opt.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+    opt.UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>())
        .AddInterceptors(sp.GetRequiredService<AuditInterceptor>()));
-
-// NpgsqlDataSource dla zapytań Dapper (filtry JSONB w DbProductQueryService).
-builder.Services.AddNpgsqlDataSource(builder.Configuration.GetConnectionString("Default")!);
 
 // Serwisy domenowe (odpowiednik @Service w Javie).
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<DbProductQueryService>();
+builder.Services.AddScoped<Aj.Api.Core.Plugin.PluginDescriptorService>();
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.
