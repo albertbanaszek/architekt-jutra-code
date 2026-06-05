@@ -42,7 +42,26 @@ Uwaga operacyjna (uruchamianie lokalnie):
 - **NIE** uruchamiać `spring-boot:run` z `-Dskip.jooq.generation=true` — bez codegenu
   klasy `Db*QueryService` (import `pl.devstyle.aj.jooq.*`) się nie kompilują.
 
-**Następne w kroku 0**: szkielet `contract/contract-tests/` + zazielenienie ich na Javie.
+### Krok 0 — testy kontraktu (✅ ZAZIELENIONE NA JAVIE)
+Decyzje: narzędzie **Hurl** (pliki `*.hurl`, język-agnostyczne, CI-friendly);
+spec NIE wzbogacany o kody błędów teraz — logikę błędów pokrywają testy ręczne.
+
+Utworzono `contract/contract-tests/`:
+- `README.md` — konwencje + zasady izolacji od stanu bazy (rozdz. 13.c.1).
+- `health.hurl` — smoke `/api/health`.
+- `categories.hurl` — **WZORZEC**: pełny pion (CRUD, 201/204, 409 przy usuwaniu
+  kategorii z produktem, 404, 400+fieldErrors, camelCase, self-seeding, capture ID).
+- `run-curl.sh` — fallback runner (curl+jq) bez instalacji Hurla, smoke+Categories.
+
+**Zweryfikowane na żywo (Java 8080): 19/19 PASS.** Pokryte m.in.: camelCase
+(createdAt, sku), 409 (logika spoza specu), 400+fieldErrors, 404, czyszczenie po sobie.
+
+**Stan kroku 0: KOMPLETNY.** Fundament gotowy (kontrakt + testy parytetu na Javie).
+
+**Następne (krok 1+)**: szkielet projektu .NET 9 (FastEndpoints, EF Core+Npgsql, OTel,
+SPA fallback) → `GET /api/health` zielony; potem porty/przełącznik dev i kolejne piony
+(Categories jako pierwszy, weryfikowany tym samym `categories.hurl`/`run-curl.sh` na 8081).
+Pozostałe piony dopisać do contract-tests: products, plugins, plugin-data, plugin-objects.
 
 ## Decyzje (ustalone z właścicielem)
 

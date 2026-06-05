@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+#
+# Fallback runner testów kontraktu (curl + jq) — bez instalacji Hurla.
+# Pokrywa smoke + kluczową logikę Categories. Docelowo źródłem prawdy są pliki *.hurl.
+#
+# Użycie:
+#   BASE=http://localhost:8080 ./contract/contract-tests/run-curl.sh   # Java
+#   BASE=http://localhost:8081 ./contract/contract-tests/run-curl.sh   # .NET (później)
+#
+set -uo pipefail
+
+BASE="${BASE:-http://localhost:8080}"
+MARK="$(date +%s)-$$"
+PASS=0
+FAIL=0
+
+green() { printf '\033[32m%s\033[0m\n' "$1"; }
+red()   { printf '\033[31m%s\033[0m\n' "$1"; }
+
+# check NAME EXPECTED ACTUAL
+check() {
+  if [ "$2" = "$3" ]; then
+    PASS=$((PASS+1)); green "  ✓ $1"
+  else
+    FAIL=$((FAIL+1)); red "  ✗ $1 (oczekiwano: '$2', otrzymano: '$3')"
+  fi
+}
+
+# http_code METHOD PATH [BODY]
+code() {
+  local m="$1" p="$2" b="${3:-}"
+  if [ -n "$b" ]; then
+    curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p" \
+      -H 'Content-Type: application/json' -d "$b"
+  else
+    curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p"
+  fi
+}
+
+echo "Runner testów kontraktu (curl+jq) → $BASE  [mark=$MARK]"
+echo ""
+
+# ── health ──
+echo "health:"
+c=$(code GET /api/health)
+check "GET /api/health → 200" "200" "$c"
+check "status == UP" "UP" "$(jq -r '.status' /tmp/ct-body.json 2>/dev/null)"
+
+# ── categories: CRUD + 409 + 404 + walidacja ──
+echo "categories:"
+c=$(code POST /api/categories "{\"name\":\"ct-cat-$MARK\",\"description\":\"x\"}")
+check "POST → 201" "201" "$c"
+CAT_ID=$(jq -r '.id' /tmp/ct-body.json 2>/dev/null)
+check "id isInteger" "true" "$([[ "$CAT_ID" =~ ^[0-9]+$ ]] && echo true || echo false)"
+check "name camelCase echo" "ct-cat-$MARK" "$(jq -r '.name' /tmp/ct-body.json)"
+check "createdAt exists" "true" "$(jq -e 'has("createdAt")' /tmp/ct-body.json >/dev/null 2>&1 && echo true || echo false)"
+
+c=$(code GET "/api/categories/$CAT_ID")
+check "GET by id → 200" "200" "$c"
+
+c=$(code GET /api/categories)
+present=$(jq -r --arg n "ct-cat-$MARK" '[.[]|select(.name==$n)]|length' /tmp/ct-body.json 2>/dev/null)
+check "LIST zawiera mój rekord (1)" "1" "$present"
+
+c=$(code PUT "/api/categories/$CAT_ID" "{\"name\":\"ct-cat-$MARK-upd\",\"description\":\"u\"}")
+check "PUT → 200" "200" "$c"
+check "nazwa zaktualizowana" "ct-cat-$MARK-upd" "$(jq -r '.name' /tmp/ct-body.json)"
+
+c=$(code POST /api/categories "{\"name\":\"\",\"description\":\"x\"}")
+check "POST pusta nazwa → 400" "400" "$c"
+check "fieldErrors.name istnieje" "true" "$(jq -e '.fieldErrors.name' /tmp/ct-body.json >/dev/null 2>&1 && echo true || echo false)"
+
+c=$(code GET /api/categories/999999999)
+check "GET nieistniejący → 404" "404" "$c"
+
+# 409: kategoria z produktem
+c=$(code POST /api/products "{\"name\":\"ct-prod-$MARK\",\"price\":9.99,\"sku\":\"ct-sku-$MARK\",\"categoryId\":$CAT_ID}")
+check "POST product → 201" "201" "$c"
+PROD_ID=$(jq -r '.id' /tmp/ct-body.json 2>/dev/null)
+check "product camelCase (sku)" "ct-sku-$MARK" "$(jq -r '.sku' /tmp/ct-body.json)"
+
+c=$(code DELETE "/api/categories/$CAT_ID")
+check "DELETE kategorii z produktem → 409" "409" "$c"
+
+# cleanup
+c=$(code DELETE "/api/products/$PROD_ID")
+check "DELETE product → 204" "204" "$c"
+c=$(code DELETE "/api/categories/$CAT_ID")
+check "DELETE kategorii (pusta) → 204" "204" "$c"
+c=$(code GET "/api/categories/$CAT_ID")
+check "GET po usunięciu → 404" "404" "$c"
+
+rm -f /tmp/ct-body.json
+echo ""
+echo "─────────────────────────────"
+echo "PASS: $PASS   FAIL: $FAIL"
+[ "$FAIL" -eq 0 ] && { green "WSZYSTKIE TESTY PRZESZŁY"; exit 0; } || { red "SĄ BŁĘDY"; exit 1; }
