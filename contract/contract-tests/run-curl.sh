@@ -130,6 +130,53 @@ check "zły url → 400" "400" "$c"
 c=$(code PUT "/api/plugins/$PID/manifest" "$MANIFEST")
 check "PUT ponownie (upsert) → 200" "200" "$c"
 
+# ── plugin-data (namespacing JSONB per produkt) ──
+echo "plugin-data:"
+# $PID był wyłączony w teście PATCH powyżej — włącz z powrotem (potrzebny enabled).
+code PATCH "/api/plugins/$PID/enabled" '{"enabled":true}' >/dev/null
+# setup: druga wtyczka + kategoria + produkt
+PID2="ct-plugin2-$MARK"
+code PUT "/api/plugins/$PID2/manifest" "{\"name\":\"CT P2\",\"url\":\"http://localhost:9998\"}" >/dev/null
+c=$(code POST /api/categories "{\"name\":\"pd-cat-$MARK\"}"); PDCAT=$(jq -r '.id' /tmp/ct-body.json)
+c=$(code POST /api/products "{\"name\":\"pd-prod-$MARK\",\"price\":5,\"sku\":\"pd-sku-$MARK\",\"categoryId\":$PDCAT}")
+PDPROD=$(jq -r '.id' /tmp/ct-body.json)
+
+# getData gdy brak → pusty obiekt
+c=$(code GET "/api/plugins/$PID/products/$PDPROD/data")
+check "getData brak → 200" "200" "$c"
+check "getData brak → pusty obiekt" "{}" "$(jq -c '.' /tmp/ct-body.json)"
+
+# setData → 200, echo
+c=$(code PUT "/api/plugins/$PID/products/$PDPROD/data" '{"length":10,"width":20}')
+check "setData → 200" "200" "$c"
+check "setData echo length" "10" "$(jq -r '.length' /tmp/ct-body.json)"
+
+# getData → odczytuje zapisane
+c=$(code GET "/api/plugins/$PID/products/$PDPROD/data")
+check "getData length" "10" "$(jq -r '.length' /tmp/ct-body.json)"
+check "getData width" "20" "$(jq -r '.width' /tmp/ct-body.json)"
+
+# namespacing: druga wtyczka NIE widzi danych pierwszej
+c=$(code GET "/api/plugins/$PID2/products/$PDPROD/data")
+check "namespacing: P2 nie widzi danych P1" "{}" "$(jq -c '.' /tmp/ct-body.json)"
+
+# disabled plugin → 404 (autoryzacja serwerowa)
+code PATCH "/api/plugins/$PID2/enabled" '{"enabled":false}' >/dev/null
+c=$(code GET "/api/plugins/$PID2/products/$PDPROD/data")
+check "disabled plugin getData → 404" "404" "$c"
+code PATCH "/api/plugins/$PID2/enabled" '{"enabled":true}' >/dev/null
+
+# removeData → 204, potem getData pusty
+c=$(code DELETE "/api/plugins/$PID/products/$PDPROD/data")
+check "removeData → 204" "204" "$c"
+c=$(code GET "/api/plugins/$PID/products/$PDPROD/data")
+check "getData po remove → pusty" "{}" "$(jq -c '.' /tmp/ct-body.json)"
+
+# cleanup plugin-data setup
+code DELETE "/api/products/$PDPROD" >/dev/null
+code DELETE "/api/categories/$PDCAT" >/dev/null
+code DELETE "/api/plugins/$PID2" >/dev/null
+
 # cleanup plugin
 c=$(code DELETE "/api/plugins/$PID")
 check "DELETE plugin → 204" "204" "$c"

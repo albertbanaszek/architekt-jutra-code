@@ -39,6 +39,7 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<DbProductQueryService>();
 builder.Services.AddScoped<Aj.Api.Core.Plugin.PluginDescriptorService>();
+builder.Services.AddScoped<Aj.Api.Core.Plugin.PluginDataService>();
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.

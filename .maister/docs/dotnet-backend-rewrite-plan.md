@@ -204,6 +204,24 @@ Zweryfikowane na żywo (Java 8080 / .NET 8081):
 
 **Stan kroku 5: KOMPLETNY** (Plugins descriptor, parytet z Javą zweryfikowany).
 
+### Krok 6 — plugin-data (namespacing JSONB per produkt) (✅ ZWERYFIKOWANY, 46/46)
+Dane wtyczki przypięte do produktu (products.plugin_data JSONB), namespace per pluginId.
+
+Utworzono w `Core/Plugin/`:
+- PluginDataService: getData (pusty obiekt gdy brak), setData (podmiana TYLKO węzła
+  pluginId — nowa instancja Dictionary by EF wykrył zmianę, jak new HashMap w Javie),
+  removeData. Każda operacja wymaga plugin enabled (findEnabledOrThrow → 404 gdy disabled).
+- PluginDataEndpoints: GET/PUT/DELETE /api/plugins/{pluginId}/products/{productId}/data
+  (PUT zwraca echo zapisanego JSON-a, jak Java).
+
+Rozszerzono contract-tests o sekcję plugin-data (12 asercji: pusty obiekt gdy brak,
+set/get echo, namespacing (P2 nie widzi danych P1), disabled→404, remove, pusty po remove).
+
+Zweryfikowane na żywo (Java 8080 / .NET 8081): **46/46 PASS na obu** (wszystkie piony
+do tej pory). Namespacing JSONB i autoryzacja enabled identyczne Java vs .NET.
+
+**Stan kroku 6: KOMPLETNY** (plugin-data, parytet z Javą zweryfikowany).
+
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
   na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.
