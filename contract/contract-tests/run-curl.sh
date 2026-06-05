@@ -177,6 +177,72 @@ code DELETE "/api/products/$PDPROD" >/dev/null
 code DELETE "/api/categories/$PDCAT" >/dev/null
 code DELETE "/api/plugins/$PID2" >/dev/null
 
+# ── plugin-objects (CRUD + entity binding + filtry JSONB) ──
+echo "plugin-objects:"
+# setup: produkt do entity binding
+c=$(code POST /api/categories "{\"name\":\"po-cat-$MARK\"}"); POCAT=$(jq -r '.id' /tmp/ct-body.json)
+c=$(code POST /api/products "{\"name\":\"po-prod-$MARK\",\"price\":5,\"sku\":\"po-sku-$MARK\",\"categoryId\":$POCAT}")
+POPROD=$(jq -r '.id' /tmp/ct-body.json)
+
+# save (create) → 200
+c=$(code PUT "/api/plugins/$PID/objects/warehouse/wh-1" '{"name":"Main","qty":100}')
+check "save create → 200" "200" "$c"
+check "save echo objectId" "wh-1" "$(jq -r '.objectId' /tmp/ct-body.json)"
+check "save echo data.name" "Main" "$(jq -r '.data.name' /tmp/ct-body.json)"
+check "save entityType null (brak bindingu)" "null" "$(jq -r '.entityType' /tmp/ct-body.json)"
+
+# get → 200
+c=$(code GET "/api/plugins/$PID/objects/warehouse/wh-1")
+check "get → 200" "200" "$c"
+check "get data.qty" "100" "$(jq -r '.data.qty' /tmp/ct-body.json)"
+
+# upsert (replace) → 200
+c=$(code PUT "/api/plugins/$PID/objects/warehouse/wh-1" '{"name":"Main2","qty":200}')
+check "upsert → 200" "200" "$c"
+check "upsert data.name zmienione" "Main2" "$(jq -r '.data.name' /tmp/ct-body.json)"
+
+# list typu → zawiera wh-1
+c=$(code GET "/api/plugins/$PID/objects/warehouse")
+check "list typu zawiera wh-1" "1" "$(jq -r '[.[]|select(.objectId=="wh-1")]|length' /tmp/ct-body.json)"
+
+# entity binding: save stock związany z PRODUCT
+c=$(code PUT "/api/plugins/$PID/objects/stock/st-1?entityType=PRODUCT&entityId=$POPROD" '{"qty":7}')
+check "save z entity binding → 200" "200" "$c"
+check "entityType=PRODUCT" "PRODUCT" "$(jq -r '.entityType' /tmp/ct-body.json)"
+check "entityId echo" "$POPROD" "$(jq -r '.entityId' /tmp/ct-body.json)"
+
+# list typu z filtrem entity → tylko związane
+c=$(code GET "/api/plugins/$PID/objects/stock?entityType=PRODUCT&entityId=$POPROD")
+check "list stock dla produktu" "1" "$(jq -r 'length' /tmp/ct-body.json)"
+
+# listByEntity (cross-type): wszystkie obiekty dla produktu
+c=$(code GET "/api/plugins/$PID/objects?entityType=PRODUCT&entityId=$POPROD")
+check "listByEntity cross-type" "1" "$(jq -r 'length' /tmp/ct-body.json)"
+
+# filtr JSONB: qty>5 (st-1 ma 7)
+c=$(code GET "/api/plugins/$PID/objects/stock?filter=qty:gt:5")
+check "filtr qty>5 znajduje st-1" "1" "$(jq -r '[.[]|select(.objectId=="st-1")]|length' /tmp/ct-body.json)"
+c=$(code GET "/api/plugins/$PID/objects/stock?filter=qty:gt:100")
+check "filtr qty>100 pusty" "0" "$(jq -r 'length' /tmp/ct-body.json)"
+
+# walidacja par entityType/entityId (tylko jedno) → 400
+c=$(code GET "/api/plugins/$PID/objects/stock?entityType=PRODUCT")
+check "tylko entityType → 400" "400" "$c"
+# cross-type bez pary → 400
+c=$(code GET "/api/plugins/$PID/objects?entityType=PRODUCT")
+check "cross-type bez entityId → 400" "400" "$c"
+
+# delete → 204, potem 404
+c=$(code DELETE "/api/plugins/$PID/objects/warehouse/wh-1")
+check "delete → 204" "204" "$c"
+c=$(code GET "/api/plugins/$PID/objects/warehouse/wh-1")
+check "get po delete → 404" "404" "$c"
+
+# cleanup plugin-objects setup
+code DELETE "/api/plugins/$PID/objects/stock/st-1" >/dev/null
+code DELETE "/api/products/$POPROD" >/dev/null
+code DELETE "/api/categories/$POCAT" >/dev/null
+
 # cleanup plugin
 c=$(code DELETE "/api/plugins/$PID")
 check "DELETE plugin → 204" "204" "$c"

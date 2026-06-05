@@ -40,6 +40,8 @@ builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<DbProductQueryService>();
 builder.Services.AddScoped<Aj.Api.Core.Plugin.PluginDescriptorService>();
 builder.Services.AddScoped<Aj.Api.Core.Plugin.PluginDataService>();
+builder.Services.AddScoped<Aj.Api.Core.Plugin.PluginObjectService>();
+builder.Services.AddScoped<Aj.Api.Core.Plugin.DbPluginObjectQueryService>();
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.
@@ -72,6 +74,8 @@ app.UseFastEndpoints(c =>
     c.Serializer.Options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
     // Daty bez sufiksu Z — jak Java LocalDateTime (część kontraktu).
     c.Serializer.Options.Converters.Add(new Aj.Api.Core.LocalDateTimeJsonConverter());
+    // Enumy jako string (np. entityType "PRODUCT") — jak Java EnumType.STRING.
+    c.Serializer.Options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
 
     // Błąd walidacji → 400 + ErrorResponse z fieldErrors (kształt zgodny z Javą).
     // FastEndpoints domyślnie ma inny kształt — podmieniamy na kontraktowy.

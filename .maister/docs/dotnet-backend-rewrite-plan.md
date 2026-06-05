@@ -222,6 +222,38 @@ do tej pory). Namespacing JSONB i autoryzacja enabled identyczne Java vs .NET.
 
 **Stan kroku 6: KOMPLETNY** (plugin-data, parytet z Javą zweryfikowany).
 
+### Krok 7 — plugin-objects (CRUD + entity binding + filtry JSONB) (✅ 66/66)
+Ostatni pion API: własne kolekcje wtyczki z wiązaniem do encji i filtrami JSONB.
+
+Utworzono w `Core/Plugin/`:
+- PluginObjectResponse (+From), DbPluginObjectQueryService (Dapper) — filtr po
+  plugin_id/object_type/entity_type/entity_id + JSONB filter {jsonPath}:{op}:{val}
+  (3 części, data->>'path'; jsonPath regex, wartości jako parametry).
+- PluginObjectService (upsert po (pluginId,objectType,objectId); entityType/entityId
+  oba-albo-nic = explicit binding/clear; enabled gate; 404), PluginObjectEndpoints
+  (6 REPR: listByEntity cross-type, list typu, get, save upsert, delete; walidacje par).
+
+NAPRAWA serializacji enum: **JsonStringEnumConverter** — System.Text.Json domyślnie
+serializuje enum jako LICZBĘ (entityType→0), Java jako string ("PRODUCT", EnumType.STRING).
+Dodany do FastEndpoints serializer. Stosować dla wszystkich enumów w API.
+
+Rozszerzono contract-tests o sekcję plugin-objects (20 asercji: CRUD, upsert, entity
+binding PRODUCT, list filtrowane po entity, listByEntity cross-type, filtry JSONB gt,
+walidacje par entityType/entityId → 400, delete, 404).
+
+Zweryfikowane na żywo (Java 8080 / .NET 8081):
+- **Testy kontraktu: 66/66 PASS na obu** — CAŁY kontrakt API odtworzony.
+- PluginObjectResponse (z entity binding) **IDENTYCZNY** Java vs .NET.
+
+**Stan kroku 7: KOMPLETNY. WARSTWA API KOMPLETNA** — wszystkie endpointy z rozdz. 1
+zaimplementowane i zweryfikowane parytetem z Javą (66/66).
+
+### Pozostało
+- Krok końcowy E2E: host-frontend (React) + wtyczki (warehouse, box-size) przeciw .NET
+  na 8081 — przeklikać realnie. Wymaga przełącznika dev (start-dev.sh --backend / Vite
+  proxy port z env) — patrz rozdz. 12.
+- Opcjonalnie: pliki *.hurl (obecnie pokrycie przez run-curl.sh).
+
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
   na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.
