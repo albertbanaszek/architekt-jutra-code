@@ -9,6 +9,41 @@
 > W fazie przejściowej oba backendy żyją w jednym repo i można odpalić dev z jednym
 > albo drugim. Szczegóły: rozdz. **12 (współistnienie)** i **13 (synchronizacja zmian)**.
 
+## Postęp prac
+
+### Krok 0 — springdoc w Javie (✅ ZWERYFIKOWANY NA ŻYWO, JDK 25)
+Zmiany wprowadzone i potwierdzone uruchomieniem aplikacji:
+- `pom.xml`: dodano `springdoc-openapi-starter-webmvc-ui:3.0.3` (linia v3.x = dedykowana
+  Spring Boot 4) + property `springdoc.version`. **Startuje OK ze Spring Boot 4.0.5.**
+- `application.properties`: włączono `/v3/api-docs` (JSON), `/v3/api-docs.yaml` (YAML),
+  `/swagger-ui.html`; `springdoc.paths-to-match=/api/**` (kontrakt tylko z realnego API).
+- `SpaForwardController`: wykluczono `/v3/api-docs*` i `/swagger-ui*` z forwardowania do
+  `index.html` (catch-all `/**/{path:[^.]*}` inaczej przechwyciłby `/v3/api-docs`).
+  Wykluczenie scentralizowane w `isReservedPath()` (obejmuje też `/api/`, `/assets/`).
+  **Poprawka w trakcie weryfikacji**: konstruktor to `NoResourceFoundException(HttpMethod,
+  String, String)` w Spring Framework 7 (3-arg, nie 2-arg) — zastosowano.
+- `contract/generate-openapi.sh`: skrypt pobierający spec z żywego backendu do
+  `contract/openapi.yaml`, z walidacją (HTTP 200, nie HTML, zaczyna się od `openapi:`).
+- `contract/openapi.yaml`: **wygenerowany** (OpenAPI 3.1.0, 13 ścieżek `/api/`, 9 DTO).
+
+Wyniki weryfikacji (uruchomienie z jara + Postgres w Dockerze):
+- `Started AjApplication in 19.352 s`; `GET /api/health` → `{"status":"UP"}` (200).
+- `GET /v3/api-docs.yaml` → 200, `application/vnd.oai.openapi`, treść `openapi: 3.1.0`
+  (NIE HTML → fix SPA-forward działa).
+- Kontrakt pokrywa wszystkie endpointy z rozdz. 1 (categories, products, plugins,
+  plugin data, plugin objects, health) i wszystkie DTO z rozdz. 2.
+
+Uwaga operacyjna (uruchamianie lokalnie):
+- `./mvnw spring-boot:run` korzysta z `spring-boot-docker-compose` (auto-datasource).
+- Uruchomienie z jara wymaga jawnego datasource + wyłączenia compose, np.:
+  `java -jar target/aj-*.jar --spring.docker.compose.enabled=false
+   --spring.datasource.url=jdbc:postgresql://localhost:5432/aj
+   --spring.datasource.username=aj --spring.datasource.password=aj`
+- **NIE** uruchamiać `spring-boot:run` z `-Dskip.jooq.generation=true` — bez codegenu
+  klasy `Db*QueryService` (import `pl.devstyle.aj.jooq.*`) się nie kompilują.
+
+**Następne w kroku 0**: szkielet `contract/contract-tests/` + zazielenienie ich na Javie.
+
 ## Decyzje (ustalone z właścicielem)
 
 | Obszar | Decyzja | Uzasadnienie |
