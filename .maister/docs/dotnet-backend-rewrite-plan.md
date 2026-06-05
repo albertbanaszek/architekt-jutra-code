@@ -117,6 +117,38 @@ Zweryfikowane na żywo (porównanie aj ↔ aj_dotnet):
 
 **Stan kroku 2: KOMPLETNY** (schemat .NET wiernie odtworzony, zweryfikowany diffem).
 
+### Krok 3 — pion Categories (✅ ZWERYFIKOWANY NA ŻYWO, 14/14)
+Pełny pion CRUD + obsługa błędów. Struktura wg konwencji (folder Categories/, Core/Error/).
+
+Utworzono:
+- `Core/Error/`: EntityNotFoundException(404), BusinessConflictException(409),
+  ErrorResponse (kształt = Java), GlobalExceptionHandler (IExceptionHandler →
+  404/409/500; walidacja 400 obsługiwana przez FastEndpoints osobno).
+- `Core/LocalDateTimeJsonConverter`: serializacja DateTime bez sufiksu Z (jak Java
+  LocalDateTime) — patrz lekcja o czasie niżej.
+- `Categories/`: CreateCategoryRequest+Validator, UpdateCategoryRequest+Validator
+  (FluentValidation = @NotBlank @Size; komunikat "must not be blank" jak Java),
+  CategoryResponse(+From), CategoryService, CategoryHasProductsException,
+  CategoryEndpoints (5 endpointów REPR: List/Get/Create(201)/Update/Delete(204)).
+- Program.cs: DI serwisu, UseExceptionHandler, camelCase + konwerter dat,
+  ResponseBuilder walidacji → ErrorResponse z fieldErrors (kształt = Java).
+
+Zweryfikowane na żywo (oba backendy równolegle, 8080 Java / 8081 .NET):
+- **Categories: 14/14 testów kontraktu PASS** (CRUD, 404, 400+fieldErrors, camelCase).
+  Pozostałe 5 FAIL to Products (krok 4, jeszcze nie ma — kaskada: 409 wymaga produktu).
+- Parytet z Javą potwierdzony: kształt JSON identyczny, fieldErrors identyczne.
+
+#### LEKCJA: semantyka czasu (created_at/updated_at) — WAŻNE dla kolejnych pionów
+Problem wykryty: Java używa `LocalDateTime.now()` = **czas LOKALNY hosta** (np. 19:11 CEST),
+zapisany jako `timestamp without time zone`. .NET początkowo używał `DateTime.UtcNow` (17:11).
+Po usunięciu sufiksu Z dało to **UTC udający czas lokalny** — rozjazd 2h, mylący.
+Rozwiązanie (Java = źródło prawdy): interceptor i ErrorResponse w .NET używają
+**`DateTime.Now`** (czas lokalny, Kind=Unspecified) + LocalDateTimeJsonConverter (bez Z).
+Zweryfikowano: oba backendy zwracają ten sam czas lokalny, identyczny format.
+**Stosować w każdym kolejnym pionie** — nie używać UtcNow dla pól audytu.
+
+**Stan kroku 3: KOMPLETNY** (Categories pełny, parytet z Javą zweryfikowany na żywo).
+
 **Następne (krok 2-3)**:
 - Krok 2: EF Migrations — schemat od zera (categories, products, plugins, plugin_objects)
   na osobnej bazie .NET (np. `aj_dotnet`), zgodnie z decyzją o osobnych bazach.

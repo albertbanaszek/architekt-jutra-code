@@ -188,6 +188,13 @@ namespace Aj.Api.Migrations
             // EF nie generuje indeksów GIN, dodajemy surowym SQL.
             migrationBuilder.Sql(
                 "CREATE INDEX idx_products_plugin_data_gin ON products USING gin (plugin_data)");
+
+            // Synchronizacja sekwencji z seedem (HasData wstawia jawne id, nie rusza sekwencji).
+            // Bez tego pierwszy INSERT przez aplikację kolidowałby z id seedu (PK violation).
+            migrationBuilder.Sql(
+                "SELECT setval('category_seq', (SELECT MAX(id) FROM categories))");
+            migrationBuilder.Sql(
+                "SELECT setval('product_seq', (SELECT MAX(id) FROM products))");
         }
 
         /// <inheritdoc />

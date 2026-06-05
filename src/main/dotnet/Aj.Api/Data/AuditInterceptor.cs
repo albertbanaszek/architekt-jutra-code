@@ -29,9 +29,9 @@ public sealed class AuditInterceptor : SaveChangesInterceptor
     private static void Apply(DbContext? ctx)
     {
         if (ctx is null) return;
-        // Kolumny to "timestamp without time zone" (zgodność z Java LocalDateTime).
-        // Npgsql wymaga DateTimeKind.Unspecified dla takich kolumn — nie Utc.
-        var now = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+        // Czas LOKALNY hosta — dokładny odpowiednik Java LocalDateTime.now() (Java = źródło prawdy).
+        // Kolumna to "timestamp without time zone"; Kind=Unspecified, by Npgsql nie konwertował stref.
+        var now = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
 
         foreach (var entry in ctx.ChangeTracker.Entries())
         {

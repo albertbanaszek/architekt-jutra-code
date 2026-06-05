@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Aj.Api.Categories;
+using Aj.Api.Core.Error;
 using Aj.Api.Data;
 using FastEndpoints;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +13,19 @@ var builder = WebApplication.CreateBuilder(args);
 // FastEndpoints (REPR — zamiast klasycznych kontrolerów).
 builder.Services.AddFastEndpoints();
 
+// Centralna obsługa wyjątków domenowych (404/409/500) → ErrorResponse.
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
 // EF Core + Npgsql na osobną bazę .NET (aj_dotnet). Interceptor audytu ustawia
 // created_at/updated_at (odpowiednik @CreatedDate/@Version w Javie).
 builder.Services.AddSingleton<AuditInterceptor>();
 builder.Services.AddDbContext<AjDbContext>((sp, opt) =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
        .AddInterceptors(sp.GetRequiredService<AuditInterceptor>()));
+
+// Serwisy domenowe (odpowiednik @Service w Javie).
+builder.Services.AddScoped<CategoryService>();
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.
@@ -39,11 +48,31 @@ builder.Services
 
 var app = builder.Build();
 
+// Wyjątki domenowe → ErrorResponse (przez GlobalExceptionHandler).
+app.UseExceptionHandler();
+
 // FastEndpoints — camelCase JSON, by kontrakt zgadzał się z backendem Java.
 // (Java/Jackson serializuje camelCase: photoUrl, pluginData, createdAt — to część kontraktu.)
 app.UseFastEndpoints(c =>
 {
     c.Serializer.Options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    // Daty bez sufiksu Z — jak Java LocalDateTime (część kontraktu).
+    c.Serializer.Options.Converters.Add(new Aj.Api.Core.LocalDateTimeJsonConverter());
+
+    // Błąd walidacji → 400 + ErrorResponse z fieldErrors (kształt zgodny z Javą).
+    // FastEndpoints domyślnie ma inny kształt — podmieniamy na kontraktowy.
+    c.Errors.ResponseBuilder = (failures, ctx, statusCode) =>
+    {
+        var fieldErrors = failures
+            .GroupBy(f => char.ToLowerInvariant(f.PropertyName[0]) + f.PropertyName[1..])
+            .ToDictionary(g => g.Key, g => g.First().ErrorMessage);
+        return new Aj.Api.Core.Error.ErrorResponse(
+            statusCode,
+            "Bad Request",
+            "Validation failed",
+            fieldErrors,
+            DateTime.Now); // czas lokalny — jak Java
+    };
 });
 
 // SPA: statyczne pliki + fallback do index.html dla tras nie-API (odpowiednik
