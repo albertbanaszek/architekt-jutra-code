@@ -47,6 +47,7 @@ builder.Services.AddScoped<Aj.Api.Core.Plugin.DbPluginObjectQueryService>();
 builder.Services.Configure<Aj.Api.Core.Security.JwtOptions>(
     builder.Configuration.GetSection(Aj.Api.Core.Security.JwtOptions.SectionName));
 builder.Services.AddSingleton<Aj.Api.Core.Security.JwtTokenProvider>();
+builder.Services.AddScoped<Aj.Api.Users.UserService>();
 
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.

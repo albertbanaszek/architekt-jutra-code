@@ -37,15 +37,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         ctx.Response.StatusCode = status;
         ctx.Response.ContentType = "application/json";
         await ctx.Response.WriteAsync(
-            JsonSerializer.Serialize(body, JsonOpts), ct);
+            JsonSerializer.Serialize(body, ErrorJson.Options), ct);
         return true;
     }
-
-    private static readonly JsonSerializerOptions JsonOpts = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new LocalDateTimeJsonConverter() }
-    };
 
     private static string ReasonPhrase(int status) => status switch
     {

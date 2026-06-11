@@ -85,8 +85,14 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
   albo null. Pakiet `Microsoft.AspNetCore.Authentication.JwtBearer 9.0.8` (potrzebny w 3d).
   **Zweryfikowane:** header `{alg:HS256,typ:JWT}`, payload `sub/permissions[]/iat/exp` jak Java,
   round-trip VALID. Drobna różnica: .NET dodaje claim `nbf` (nieszkodliwy, front nie parsuje payloadu).
-- [ ] **3c. Login endpoint** — `POST /api/auth/login` (FastEndpoints `AllowAnonymous`):
-  EF lookup → `BCrypt.Verify` → token. 200 `{token}` / 401 `ErrorResponse`.
+- [x] **3c. Login endpoint** ✅ — `Api/AuthEndpoints` (`POST /api/auth/login`, `AllowAnonymous`) +
+  `Api/LoginRequest`+Validator + `Api/LoginResponse` + `Users/UserService` (EF lookup z Include
+  permissions → `BCrypt.Net.BCrypt.Verify`). 200 `{token}` / 401 `ErrorResponse` (jawnie, jak
+  BadCredentials w Javie) / 400 fieldErrors. Wydzielono `Core/Error/ErrorJson.Options` (camelCase +
+  LocalDateTimeJsonConverter) — wspólne dla GlobalExceptionHandler i login 401.
+  **Zweryfikowane na żywo (8081):** admin/viewer/editor → 200+token (BCrypt $2b z seedu pasuje do
+  admin123/viewer123/editor123); złe hasło i nieistniejący user → 401 ErrorResponse; brak pola → 400
+  fieldErrors. Payload tokenu admin: sub + permissions[] jak Java. Hasła testowe z docs module-3.
 - [ ] **3d. JWT bearer + authorization** — `AddJwtBearer` (**`MapInboundClaims=false`**),
   policies READ/EDIT/PLUGIN_MANAGEMENT z claimu `permissions`; 401/403 jako `ErrorResponse`.
 - [ ] **3e. Ochrona endpointów** — przypisać policy do istniejących endpointów wg mapy z
