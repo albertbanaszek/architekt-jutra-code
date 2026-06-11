@@ -28,7 +28,22 @@ serwowanie SDK — wszystko zgodne z Javą).
 ### Pozostało (opcjonalne / przyszłe)
 - Cutover: po decyzji biznesowej usunąć Javę (src/main/java, Liquibase, baza aj),
   przenieść generację openapi.yaml na .NET (Swashbuckle/NSwag) — patrz plan rozdz. 13f.
-- Automatyzacja buildu frontendu do wwwroot .NET (odpowiednik frontend-maven-plugin).
+- **Serwowanie frontu w prod: build vite → wwwroot (.NET)** — odpowiednik Javowego
+  `frontend-maven-plugin`. KONTEKST (dev vs prod):
+  - **Dev** (start-dev.sh): frontend serwuje Vite (:5173) z proxy /api → backend; .NET to
+    tylko API. `wwwroot` NIE istnieje i nie musi — `:8081/` daje 404, to normalne (warning
+    "WebRootPath not found" też). SPA bierzemy z :5173.
+  - **Prod**: jeden serwer .NET serwuje SPA (`/`, `/login` → index.html) + API z jednego portu.
+    Wymaga `wwwroot/` ze zbudowanym frontem. `MapFallbackToFile("index.html").AllowAnonymous()`
+    już gotowe (3e); brakuje tylko mechanizmu wkładającego front do wwwroot.
+  - **Wzorzec Javy do odtworzenia** (`pom.xml`): `frontend-maven-plugin` przy buildzie robi
+    node+npm install → `npm run build`; `vite.config.ts` ma `outDir: '../resources/static'`.
+    Build Javy automatycznie wkłada front do static → jar serwuje go sam.
+  - **Plan .NET**: MSBuild target w `Aj.Api.csproj` (np. `BeforeTargets="Build"` w Release):
+    `npm ci` + `npm run build` w `src/main/frontend` z outDir → `wwwroot` projektu .NET
+    (albo `vite build` do resources/static + kopiowanie). `wwwroot/` zostaje w `.gitignore`
+    (już jest — artefakt buildu). UWAGA: czyścić cache `obj/.../staticwebassets*` jeśli
+    wwwroot bywa tworzony/usuwany ręcznie — inaczej `DirectoryNotFoundException` przy starcie.
 - OTel collector w compose (eksport traces/metrics).
 - Pliki *.hurl (obecnie pokrycie przez run-curl.sh; oba w contract-tests).
 
