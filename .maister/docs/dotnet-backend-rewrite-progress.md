@@ -101,6 +101,17 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
 - [ ] **3f. Weryfikacja E2E + parytet** — testy kontraktu auth (login 200/401, brak tokenu→401,
   zły permission→403, BCrypt z seedu) na obu backendach; przeklikać front (LoginPage→token→trasy).
 
+**Testy kontraktu (auth):** sekcja `auth` dodana do `contract-tests/run-curl.sh` (15 asercji:
+login admin/viewer/editor→200+token, payload sub/permissions[], viewer=[READ], złe hasło→401
+ErrorResponse, nieistniejący user→401, brak pola→400 fieldErrors). **80/80 PASS na .NET (8081)**
+(było 66 + 14 auth). Pokrywa 3a–3c: 3a pośrednio (BCrypt $2b z seedu weryfikuje *123 + permissiony),
+3b (kształt tokenu), 3c (login). Userzy z migracji = część kontraktu (NIE self-seeding).
+- **Parytet na Javie odłożony do 3f**: baza `aj` nie ma jeszcze tabeli users (stary stan przed
+  module-3) — wymaga rebuild jara + migracji Liquibase 008. Zrobimy łącznie w 3f.
+- **UWAGA dla 3d/3e**: gdy autoryzacja zacznie chronić endpointy, `run-curl.sh` musi się NAJPIERW
+  zalogować (admin) i przekazywać `Authorization: Bearer` we WSZYSTKICH żądaniach — inaczej
+  istniejące 66 testów dostanie 401. Rozszerzyć runner o token + dodać testy 401(brak)/403(zły permission).
+
 **Plugin ai-description** (Next.js/BAML/LiteLLM) — osobny obszar, nie backend .NET; ocena zakresu osobno.
 
 ---

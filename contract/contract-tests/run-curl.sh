@@ -46,6 +46,41 @@ c=$(code GET /api/health)
 check "GET /api/health → 200" "200" "$c"
 check "status == UP" "UP" "$(jq -r '.status' /tmp/ct-body.json 2>/dev/null)"
 
+# ── auth: login (JWT) ── (module-3)
+# Userzy seedowani (viewer/editor/admin) z hasłami *123 — te same po obu stronach
+# (hashe BCrypt $2b z migracji 008). NIE self-seeding: konta z migracji to część kontraktu.
+echo "auth:"
+# poprawne dane → 200 + token (sub + permissions w payloadzie)
+c=$(code POST /api/auth/login '{"username":"admin","password":"admin123"}')
+check "login admin → 200" "200" "$c"
+TOKEN=$(jq -r '.token' /tmp/ct-body.json 2>/dev/null)
+check "token zwrócony (niepusty)" "true" "$([ -n "$TOKEN" ] && [ "$TOKEN" != "null" ] && echo true || echo false)"
+# payload JWT: sub=admin, permissions to lista zawierająca uprawnienia admina
+PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+'); PAYLOAD="${PAYLOAD}$(printf '=%.0s' $(seq $(( (4 - ${#PAYLOAD} % 4) % 4 ))))"
+PJSON=$(echo "$PAYLOAD" | base64 -d 2>/dev/null)
+check "token.sub == admin" "admin" "$(echo "$PJSON" | jq -r '.sub')"
+check "token.permissions to lista" "array" "$(echo "$PJSON" | jq -r '.permissions | type')"
+check "admin ma PLUGIN_MANAGEMENT w tokenie" "1" "$(echo "$PJSON" | jq -r '[.permissions[]|select(.=="PLUGIN_MANAGEMENT")]|length')"
+# viewer i editor też się logują (BCrypt seedu działa dla wszystkich kont)
+check "login viewer → 200" "200" "$(code POST /api/auth/login '{"username":"viewer","password":"viewer123"}')"
+check "login editor → 200" "200" "$(code POST /api/auth/login '{"username":"editor","password":"editor123"}')"
+# viewer ma tylko READ (parytet permissionów z seedu)
+code POST /api/auth/login '{"username":"viewer","password":"viewer123"}' >/dev/null
+VTOK=$(jq -r '.token' /tmp/ct-body.json); VP=$(echo "$VTOK"|cut -d. -f2|tr '_-' '/+'); VP="${VP}$(printf '=%.0s' $(seq $(( (4 - ${#VP} % 4) % 4 ))))"
+check "viewer ma dokładnie [READ]" "READ" "$(echo "$VP"|base64 -d 2>/dev/null|jq -r '.permissions|sort|join(",")')"
+# złe hasło → 401 ErrorResponse
+c=$(code POST /api/auth/login '{"username":"admin","password":"wrongpassword"}')
+check "złe hasło → 401" "401" "$c"
+check "401 message" "Invalid username or password" "$(jq -r '.message' /tmp/ct-body.json)"
+check "401 status w body" "401" "$(jq -r '.status' /tmp/ct-body.json)"
+# nieistniejący user → 401 (nie ujawnia istnienia konta)
+c=$(code POST /api/auth/login '{"username":"nobody","password":"x"}')
+check "nieistniejący user → 401" "401" "$c"
+# brak pola → 400 + fieldErrors
+c=$(code POST /api/auth/login '{"username":"admin"}')
+check "brak password → 400" "400" "$c"
+check "fieldErrors.password istnieje" "true" "$(jq -e '.fieldErrors.password' /tmp/ct-body.json >/dev/null 2>&1 && echo true || echo false)"
+
 # ── categories: CRUD + 409 + 404 + walidacja ──
 echo "categories:"
 c=$(code POST /api/categories "{\"name\":\"ct-cat-$MARK\",\"description\":\"x\"}")
