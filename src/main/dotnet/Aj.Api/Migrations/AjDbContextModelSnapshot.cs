@@ -29,6 +29,8 @@ namespace Aj.Api.Migrations
 
             modelBuilder.HasSequence("product_seq");
 
+            modelBuilder.HasSequence("user_seq");
+
             modelBuilder.Entity("Aj.Api.Categories.Category", b =>
                 {
                     b.Property<long>("Id")
@@ -463,6 +465,70 @@ namespace Aj.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aj.Api.Users.User", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("nextval('user_seq')");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(72)
+                        .HasColumnType("character varying(72)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("uk_users_username");
+
+                    b.ToTable("users", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            PasswordHash = "$2b$10$pFtf9GpDPxg5LFpJQzaPTupktdcoZ19j7RFIfxwwEEE8On2jXW0Ie",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Username = "viewer"
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            PasswordHash = "$2b$10$L3aaFyIeCFm9GuTkmEOIW.ugjJWWp8oHwC67BReVpSQyCzN8KAxqu",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Username = "editor"
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            PasswordHash = "$2b$10$ZOxSKoTFDBfoGi6GCkRuZuKInCADEKJfpyOQQSkgJjOZpPgWLNUqO",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Username = "admin"
+                        });
+                });
+
             modelBuilder.Entity("Aj.Api.Core.Plugin.PluginObject", b =>
                 {
                     b.HasOne("Aj.Api.Core.Plugin.PluginDescriptor", null)
@@ -483,6 +549,62 @@ namespace Aj.Api.Migrations
                         .HasConstraintName("fk_products_category_id");
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Aj.Api.Users.User", b =>
+                {
+                    b.OwnsMany("Aj.Api.Users.UserPermission", "Permissions", b1 =>
+                        {
+                            b1.Property<long>("user_id")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("Permission")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("permission");
+
+                            b1.HasKey("user_id", "Permission");
+
+                            b1.ToTable("user_permissions", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("user_id")
+                                .HasConstraintName("fk_user_permissions_user_id");
+
+                            b1.HasData(
+                                new
+                                {
+                                    user_id = 1L,
+                                    Permission = "READ"
+                                },
+                                new
+                                {
+                                    user_id = 2L,
+                                    Permission = "READ"
+                                },
+                                new
+                                {
+                                    user_id = 2L,
+                                    Permission = "EDIT"
+                                },
+                                new
+                                {
+                                    user_id = 3L,
+                                    Permission = "READ"
+                                },
+                                new
+                                {
+                                    user_id = 3L,
+                                    Permission = "EDIT"
+                                },
+                                new
+                                {
+                                    user_id = 3L,
+                                    Permission = "PLUGIN_MANAGEMENT"
+                                });
+                        });
+
+                    b.Navigation("Permissions");
                 });
 
             modelBuilder.Entity("Aj.Api.Categories.Category", b =>

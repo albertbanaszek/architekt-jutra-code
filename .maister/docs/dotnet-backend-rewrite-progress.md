@@ -71,9 +71,13 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
 **Kontrakt auth i mapowanie Spring Security → ASP.NET: plan rozdz. 16.**
 
 **Plan wykonania (6 pod-kroków, każdy weryfikowalny — wzorzec pionów 3–7):**
-- [ ] **3a. Schemat + model** — EF Migration `Users` (users + user_permissions, FK CASCADE,
-  user_seq) + encje `User`/`Permission` (enum string). Seed `viewer`/`editor`/`admin`
-  z hashami `$2b$` z 008 + setval seq. Pakiet `BCrypt.Net-Next`.
+- [x] **3a. Schemat + model** ✅ — EF Migration `Users` (users + user_permissions, FK CASCADE,
+  user_seq) + encje `User`/`UserPermission`/`Permission` (enum string). Seed `viewer`/`editor`/`admin`
+  z hashami `$2b$` z 008 + setval seq. Pakiet `BCrypt.Net-Next 4.2.0`.
+  **Zweryfikowane diffem na aj_dotnet:** schemat 1:1 z Liquibase 008 (kolumny, uk_users_username,
+  PK złożony user_permissions, FK CASCADE), seed 3 userów z tymi samymi hashami i permissionami,
+  user_seq=3 po setval. Uwaga: `@ElementCollection<Permission>` → EF nie mapuje kolekcji gołych
+  enumów (value type) przez OwnsMany; rozwiązane przez owned entity `UserPermission` (klasa).
 - [ ] **3b. JWT provider** — gen/walidacja HS256 (`Microsoft.IdentityModel.JsonWebTokens`),
   claim `permissions` jako lista, `sub`=username, exp 24h, sekret `app.jwt.secret` (Base64-decode).
 - [ ] **3c. Login endpoint** — `POST /api/auth/login` (FastEndpoints `AllowAnonymous`):

@@ -1,3 +1,5 @@
+using Aj.Api.Users;
+
 namespace Aj.Api.Data;
 
 /// <summary>
@@ -14,6 +16,22 @@ public static class SeedData
     public sealed record ProductSeed(
         long Id, string Name, string Description, string PhotoUrl,
         decimal Price, string Sku, long CategoryId);
+
+    public sealed record UserSeed(long Id, string Username, string PasswordHash, Permission[] Permissions);
+
+    /// <summary>
+    /// Userzy — odpowiednik Liquibase 008-seed-users (context dev).
+    /// Hashe BCrypt $2b$ SKOPIOWANE z migracji Javy — te same hasła zadziałają po obu stronach.
+    /// </summary>
+    public static readonly UserSeed[] Users =
+    [
+        new(1, "viewer", "$2b$10$pFtf9GpDPxg5LFpJQzaPTupktdcoZ19j7RFIfxwwEEE8On2jXW0Ie",
+            [Permission.READ]),
+        new(2, "editor", "$2b$10$L3aaFyIeCFm9GuTkmEOIW.ugjJWWp8oHwC67BReVpSQyCzN8KAxqu",
+            [Permission.READ, Permission.EDIT]),
+        new(3, "admin", "$2b$10$ZOxSKoTFDBfoGi6GCkRuZuKInCADEKJfpyOQQSkgJjOZpPgWLNUqO",
+            [Permission.READ, Permission.EDIT, Permission.PLUGIN_MANAGEMENT]),
+    ];
 
     public static readonly CategorySeed[] Categories =
     [

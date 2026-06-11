@@ -1,6 +1,7 @@
 using Aj.Api.Categories;
 using Aj.Api.Core.Plugin;
 using Aj.Api.Products;
+using Aj.Api.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aj.Api.Data;
@@ -16,6 +17,7 @@ public sealed class AjDbContext(DbContextOptions<AjDbContext> options) : DbConte
     public DbSet<Product> Products => Set<Product>();
     public DbSet<PluginDescriptor> Plugins => Set<PluginDescriptor>();
     public DbSet<PluginObject> PluginObjects => Set<PluginObject>();
+    public DbSet<User> Users => Set<User>();
 
     // Typ dla kolumn czasowych — zgodny z Liquibase/Java (LocalDateTime → bez strefy).
     // Npgsql domyślnie mapowałby DateTime na timestamptz; wymuszamy zgodność kontraktu.
@@ -27,6 +29,7 @@ public sealed class AjDbContext(DbContextOptions<AjDbContext> options) : DbConte
         b.HasSequence<long>("category_seq").StartsAt(1).IncrementsBy(1);
         b.HasSequence<long>("product_seq").StartsAt(1).IncrementsBy(1);
         b.HasSequence<long>("plugin_object_seq").StartsAt(1).IncrementsBy(1);
+        b.HasSequence<long>("user_seq").StartsAt(1).IncrementsBy(1);
 
         // ── categories ──
         b.Entity<Category>(e =>
@@ -114,6 +117,30 @@ public sealed class AjDbContext(DbContextOptions<AjDbContext> options) : DbConte
                 .HasDatabaseName("idx_plugin_objects_entity_cross_type");
         });
 
+        // ── users ── (auth — odpowiednik Liquibase 008)
+        b.Entity<User>(e =>
+        {
+            e.ToTable("users");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").HasDefaultValueSql("nextval('user_seq')");
+            e.Property(x => x.Username).HasColumnName("username").HasMaxLength(50).IsRequired();
+            e.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(72).IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType(Timestamp).IsRequired();
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType(Timestamp).IsRequired().IsConcurrencyToken();
+            e.HasIndex(x => x.Username).IsUnique().HasDatabaseName("uk_users_username");
+
+            // user_permissions: kolekcja wartości w osobnej tabeli (@ElementCollection w Javie).
+            // PK złożony (user_id, permission), FK CASCADE, enum jako string (VARCHAR(30)).
+            e.OwnsMany(x => x.Permissions, p =>
+            {
+                p.ToTable("user_permissions");
+                p.WithOwner().HasForeignKey("user_id").HasConstraintName("fk_user_permissions_user_id");
+                p.Property(x => x.Permission).HasColumnName("permission").HasMaxLength(30)
+                    .HasConversion<string>().IsRequired();
+                p.HasKey("user_id", nameof(UserPermission.Permission));
+            });
+        });
+
         SeedSampleData(b);
     }
 
@@ -132,5 +159,19 @@ public sealed class AjDbContext(DbContextOptions<AjDbContext> options) : DbConte
             Price = p.Price, Sku = p.Sku, CategoryId = p.CategoryId,
             CreatedAt = SeedData.SeedTime, UpdatedAt = SeedData.SeedTime
         }));
+
+        // Userzy (= Liquibase 008-seed-users). Hashe BCrypt skopiowane z Javy.
+        b.Entity<User>().HasData(SeedData.Users.Select(u => new
+        {
+            u.Id, u.Username, u.PasswordHash,
+            CreatedAt = SeedData.SeedTime, UpdatedAt = SeedData.SeedTime
+        }));
+        // Permissions (owned collection) — seed przez shadow FK user_id + wartość enum.
+        b.Entity<User>().OwnsMany(x => x.Permissions).HasData(
+            SeedData.Users.SelectMany(u => u.Permissions.Select(perm => new
+            {
+                user_id = u.Id,
+                Permission = perm
+            })));
     }
 }
