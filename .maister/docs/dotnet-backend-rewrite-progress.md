@@ -57,7 +57,7 @@ serwowanie SDK — wszystko zgodne z Javą).
 | Moduł | Zakres | Merge do gałęzi | Migracja .NET | Tag .NET |
 |-------|--------|-----------------|---------------|----------|
 | module-2 | bazowy kontrakt API | (baza gałęzi) | ✅ 66/66 | `module-2-dotnet` |
-| module-3 | auth: Spring Security + JWT, role/permissions, plugin ai-description | ✅ `db7992c` | 🔲 w toku | — |
+| module-3 | auth: Spring Security + JWT, role/permissions, plugin ai-description | ✅ `db7992c` | ✅ 89/89 (oba backendy) | (do otagowania) |
 
 ### module-3 — merge wykonany (migracja .NET: TODO)
 Zmergowano tag `module-3` do `feature/net` (commit `db7992c`). Wciągnięty zakres oryginału:
@@ -127,8 +127,22 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
   viewer GET→200/POST→403 "Access denied", editor manifest→403, zły token→401.
   **89/89 PASS na .NET** (80 pionów z tokenem admina + 9 auth/authorization).
   Zweryfikowano też (symulacja wwwroot): SPA `/` i `/login` → 200 bez tokenu, `/api/*` → 401.
-- [ ] **3f. Weryfikacja E2E + parytet** — testy kontraktu auth (login 200/401, brak tokenu→401,
-  zły permission→403, BCrypt z seedu) na obu backendach; przeklikać front (LoginPage→token→trasy).
+- [x] **3f. Weryfikacja E2E + parytet** ✅ — **89/89 PASS na OBU backendach** (Java 8080 + .NET 8081).
+  Java module-3 uruchomiona (rebuild jara + Liquibase domigrował bazę `aj`: changeset 008-seed-users,
+  9 rows). E2E flow auth przeciw .NET: brak tokenu→401, login→token, viewer READ→200/EDIT→403,
+  viewer perms domenowe=[READ], admin PLUGIN_MANAGEMENT→200.
+  - **ROZJAZD wykryty przez testy parytetu (i rozwiązany):** Java (Spring Security 7) wstrzykuje
+    do claimu `permissions` artefakt frameworka **`FACTOR_PASSWORD`** (każdy user, przy logowaniu
+    hasłem — `DaoAuthenticationProvider`/`FactorGrantedAuthority`, budowane w runtime; NIE ma go
+    w kodzie ani w danych). Nie jest to uprawnienie domenowe — front go nie czyta (Sidebar sprawdza
+    tylko PLUGIN_MANAGEMENT). Decyzja: traktować jako szum frameworka spoza kontraktu domenowego;
+    test filtruje `FACTOR_*` przed porównaniem permissionów. .NET emituje czyste uprawnienia.
+  - Uruchamianie Javy: `java -jar target/aj-*.jar --spring.docker.compose.enabled=false
+    --spring.datasource.url=...aj --spring.liquibase.contexts=dev` (context dev = seed userów).
+
+**STAN MODUŁU 3 (auth): KOMPLETNY.** Cała logika auth odtworzona w .NET z parytetem do Javy
+(89/89 oba backendy). Pozostaje opcjonalnie: E2E w realnej przeglądarce (klikanie LoginPage)
+oraz plugin ai-description (osobny obszar).
 
 **Testy kontraktu (auth):** sekcja `auth` dodana do `contract-tests/run-curl.sh` (15 asercji:
 login admin/viewer/editor→200+token, payload sub/permissions[], viewer=[READ], złe hasło→401

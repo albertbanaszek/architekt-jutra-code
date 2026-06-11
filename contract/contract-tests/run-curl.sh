@@ -89,10 +89,13 @@ check "admin ma PLUGIN_MANAGEMENT w tokenie" "1" "$(echo "$PJSON" | jq -r '[.per
 # viewer i editor też się logują (BCrypt seedu działa dla wszystkich kont)
 check "login viewer → 200" "200" "$(code POST /api/auth/login '{"username":"viewer","password":"viewer123"}')"
 check "login editor → 200" "200" "$(code POST /api/auth/login '{"username":"editor","password":"editor123"}')"
-# viewer ma tylko READ (parytet permissionów z seedu)
+# viewer ma tylko READ z uprawnień domenowych (parytet permissionów z seedu).
+# UWAGA: Java (Spring Security 7) wstrzykuje do claimu artefakt frameworka FACTOR_PASSWORD
+# (każdy user, przy logowaniu hasłem). Nie jest to uprawnienie domenowe — front go nie czyta
+# (sprawdza tylko READ/EDIT/PLUGIN_MANAGEMENT). Filtrujemy FACTOR_* → porównujemy realny kontrakt.
 code POST /api/auth/login '{"username":"viewer","password":"viewer123"}' >/dev/null
 VTOK=$(jq -r '.token' /tmp/ct-body.json); VP=$(echo "$VTOK"|cut -d. -f2|tr '_-' '/+'); VP="${VP}$(printf '=%.0s' $(seq $(( (4 - ${#VP} % 4) % 4 ))))"
-check "viewer ma dokładnie [READ]" "READ" "$(echo "$VP"|base64 -d 2>/dev/null|jq -r '.permissions|sort|join(",")')"
+check "viewer ma dokładnie [READ] (domenowe)" "READ" "$(echo "$VP"|base64 -d 2>/dev/null|jq -r '[.permissions[]|select(startswith("FACTOR_")|not)]|sort|join(",")')"
 # złe hasło → 401 ErrorResponse
 c=$(code POST /api/auth/login '{"username":"admin","password":"wrongpassword"}')
 check "złe hasło → 401" "401" "$c"
