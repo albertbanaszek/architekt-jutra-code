@@ -3,11 +3,15 @@
 > Dziennik wykonania. Plan (decyzje, kontrakt, mapowania, ryzyka) w osobnym pliku:
 > [`dotnet-backend-rewrite-plan.md`](./dotnet-backend-rewrite-plan.md).
 
-## ════════ MIGRACJA WARSTWY API KOMPLETNA ════════
+## ════════ MIGRACJA WARSTWY API KOMPLETNA (bazowy kontrakt, module-2) ════════
 Wszystkie endpointy odtworzone, **66/66 testów kontraktu PASS na obu backendach**,
 E2E z frontendem i wtyczkami zweryfikowane. Frontend i wtyczki działają przeciw .NET
 bez zmian (gadają względnym /api; kontrakt: ścieżki, kształty, kody, SPA routing,
 serwowanie SDK — wszystko zgodne z Javą).
+
+> 📍 **Stan parytetu po modułach:** bazowy kontrakt API (`module-2`) ✅ pełny parytet
+> (`module-2-dotnet`). Kolejne moduły oryginału (`module-3` auth/JWT, …) — patrz sekcja
+> **„Migracje modułów oryginału"** niżej. Przepływ gitowy: plan rozdz. 15.
 
 | Krok | Zakres | Status | Testy |
 |------|--------|--------|-------|
@@ -27,6 +31,62 @@ serwowanie SDK — wszystko zgodne z Javą).
 - Automatyzacja buildu frontendu do wwwroot .NET (odpowiednik frontend-maven-plugin).
 - OTel collector w compose (eksport traces/metrics).
 - Pliki *.hurl (obecnie pokrycie przez run-curl.sh; oba w contract-tests).
+
+---
+
+## ════════ MIGRACJE MODUŁÓW ORYGINAŁU ════════
+> Po ukończeniu bazowego kontraktu (module-2) oryginał (Java/React) rozwija się dalej
+> tagami `module-N`. Każdy moduł wciągamy na `feature/net` (`git merge`) i odwzorowujemy
+> jego backend w .NET. Przepływ gitowy i mapowanie tagów: **plan rozdz. 15**.
+
+| Moduł | Zakres | Merge do gałęzi | Migracja .NET | Tag .NET |
+|-------|--------|-----------------|---------------|----------|
+| module-2 | bazowy kontrakt API | (baza gałęzi) | ✅ 66/66 | `module-2-dotnet` |
+| module-3 | auth: Spring Security + JWT, role/permissions, plugin ai-description | ✅ `db7992c` | 🔲 w toku | — |
+
+### module-3 — merge wykonany (migracja .NET: TODO)
+Zmergowano tag `module-3` do `feature/net` (commit `db7992c`). Wciągnięty zakres oryginału:
+- **Backend Java (do odwzorowania w .NET):** `AuthController` (`POST /api/auth/login`),
+  `JwtTokenProvider`, `JwtAuthenticationFilter`, `SecurityConfiguration`, encja `User` +
+  `UserRepository`, `Permission`, `CustomUserDetailsService`, migracja `008-create-users-table`,
+  konfiguracja JWT/CORS w `application.properties`, zależności `spring-boot-starter-security`
+  + `jjwt-*` w `pom.xml`.
+- **Frontend (współdzielony, działa od razu — czeka na endpointy .NET):** `LoginPage`,
+  `auth/AuthContext`, `auth/AuthGuard`, zmiany w `client.ts` (nagłówek Authorization),
+  `router.tsx`, `PluginMessageHandler` (auth w SDK), `host-app.ts`.
+- **Plugin ai-description** (Next.js + BAML/LiteLLM) — osobny obszar, ocena zakresu osobno.
+
+Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdoc z migracji .NET
++ JWT/CORS/Liquibase z module-3). `pom.xml` zmergowany auto (springdoc + security/jjwt obok siebie).
+
+**Konsekwencja:** dopóki .NET nie ma auth, front module-3 nie zadziała przeciw .NET
+(`POST /api/auth/login` → 404, brak ochrony tras). To kolejny pion parytetu.
+
+**Decyzje (ustalone z właścicielem):**
+- Backend **nie przełącza się dynamicznie** — uruchamiamy Javę ALBO .NET (osobne bazy/sesje).
+  Token wydaje i waliduje ten sam backend; wymienność Java↔.NET nie jest wymagana.
+- **Users + seed odtworzone z migracji 008** — te same konta (`viewer`/`editor`/`admin`)
+  z **identycznymi hashami `$2b$`** i permissionami (parytet danych logowania).
+
+**Kontrakt auth i mapowanie Spring Security → ASP.NET: plan rozdz. 16.**
+
+**Plan wykonania (6 pod-kroków, każdy weryfikowalny — wzorzec pionów 3–7):**
+- [ ] **3a. Schemat + model** — EF Migration `Users` (users + user_permissions, FK CASCADE,
+  user_seq) + encje `User`/`Permission` (enum string). Seed `viewer`/`editor`/`admin`
+  z hashami `$2b$` z 008 + setval seq. Pakiet `BCrypt.Net-Next`.
+- [ ] **3b. JWT provider** — gen/walidacja HS256 (`Microsoft.IdentityModel.JsonWebTokens`),
+  claim `permissions` jako lista, `sub`=username, exp 24h, sekret `app.jwt.secret` (Base64-decode).
+- [ ] **3c. Login endpoint** — `POST /api/auth/login` (FastEndpoints `AllowAnonymous`):
+  EF lookup → `BCrypt.Verify` → token. 200 `{token}` / 401 `ErrorResponse`.
+- [ ] **3d. JWT bearer + authorization** — `AddJwtBearer` (**`MapInboundClaims=false`**),
+  policies READ/EDIT/PLUGIN_MANAGEMENT z claimu `permissions`; 401/403 jako `ErrorResponse`.
+- [ ] **3e. Ochrona endpointów** — przypisać policy do istniejących endpointów wg mapy z
+  `SecurityConfiguration` (GET→READ, mutacje→EDIT, plugin-mgmt→PLUGIN_MANAGEMENT);
+  publiczne: login/health/assets/SPA.
+- [ ] **3f. Weryfikacja E2E + parytet** — testy kontraktu auth (login 200/401, brak tokenu→401,
+  zły permission→403, BCrypt z seedu) na obu backendach; przeklikać front (LoginPage→token→trasy).
+
+**Plugin ai-description** (Next.js/BAML/LiteLLM) — osobny obszar, nie backend .NET; ocena zakresu osobno.
 
 ---
 

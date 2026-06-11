@@ -13,6 +13,10 @@
 > [`dotnet-backend-rewrite-progress.md`](./dotnet-backend-rewrite-progress.md).
 > Ten plik zawiera wyłącznie PLAN (decyzje, kontrakt, mapowania, ryzyka, współistnienie,
 > synchronizacja). Migracja warstwy API jest **ukończona** — szczegóły w pliku postępu.
+>
+> 📍 **Punkt parytetu (stan):** bazowy kontrakt API (`module-2`) = **pełny parytet**.
+> `module-3` (auth/JWT) = zmergowany do gałęzi, migracja .NET **w toku**. Mechanizm
+> migracji kolejnych modułów oryginału: rozdz. **15**.
 
 ## Decyzje (ustalone z właścicielem)
 
@@ -437,3 +441,110 @@ Rozszerzenie rozdz. 9 — kroki 0 i 10 są NOWE:
     + wykrywanie zmian w `openapi.yaml`.
 11. **Cutover** (gdy parytet pełny): usunięcie Javy, przeniesienie generacji kontraktu na .NET.
 ```
+
+---
+
+## 15. Migracja modułów przyrostowych (`module-N`)
+
+> Rozdz. 13 opisuje *zasadę* utrzymania parytetu (kontrakt + testy). Ten rozdział
+> formalizuje *konkretny przepływ gitowy*, którym wciągamy kolejne moduły oryginału
+> i odwzorowujemy je w .NET. Oryginał (Java/React) rozwija się tagami `module-N`;
+> nasza gałąź migracji idzie równolegle i dogania go moduł po module.
+
+### Topologia gałęzi i tagów
+- Oryginalny projekt taguje kolejne etapy: `module-2`, `module-3`, `module-4a`, `module-4b`, …
+  (na historii `master`).
+- Gałąź migracji **`feature/net`** wyrasta z `module-2` i niesie cały backend .NET.
+- Po zmigrowaniu danego modułu do .NET tagujemy stan gałęzi: **`module-N-dotnet`**.
+
+| Moduł oryginału | Zakres | Stan .NET | Tag .NET |
+|-----------------|--------|-----------|----------|
+| `module-2` | bazowy kontrakt API (categories, products, plugins, plugin-data/objects) | ✅ parytet (66/66) | `module-2-dotnet` |
+| `module-3` | **auth: Spring Security + JWT, role/permissions, LoginPage/AuthGuard, plugin ai-description** | 🔲 zmergowany do gałęzi, migracja .NET w toku | — |
+| `module-4a` | (do ustalenia po merge) | ⏳ | — |
+| `module-4b` | „Module 4 hardening" (do ustalenia) | ⏳ | — |
+
+### Przepływ migracji jednego modułu
+```
+1. Wciągnij zmiany oryginału:   git merge module-N      (na feature/net)
+      → konflikty tylko tam, gdzie .NET dotyka tych samych plików co oryginał;
+        rozwiązywać zachowując OBA wkłady, gdy są komplementarne (np. application.properties).
+2. Zobacz zakres:               git diff module-(N-1)..module-N
+      → to dokładna lista tego, co doszło w oryginale = TODO do odwzorowania w .NET.
+3. Odwzoruj w .NET:             implementacja w src/main/dotnet/Aj.Api/ (mapowanie warstw: rozdz. 4 + nowe).
+4. Zweryfikuj parytet:          testy kontraktu / E2E na obu backendach (rozdz. 13).
+5. Oznacz:                      git tag module-N-dotnet
+6. Zapisz dziennik:             nowa sekcja w dotnet-backend-rewrite-progress.md.
+```
+
+### Co przynosi merge, a czego NIE migrujemy
+- **Migrujemy**: logikę backendu (kontrolery/serwisy/encje/migracje Javy) → odpowiedniki .NET;
+  zmiany kontraktu widoczne dla frontendu (nowe endpointy, nagłówki, kody).
+- **NIE migrujemy / ignorujemy**: artefakty buildu wciągnięte z oryginalnych commitów
+  (`plugins/*/dist/`, `*.console-logs/`, `*.tsbuildinfo`, regenerowane `package-lock.json`).
+  Zostają w historii merge'a (wierność tagowi), ale nie są przedmiotem pracy.
+- **Front jest współdzielony** — zmiany frontu z `module-N` działają od razu na obu backendach
+  (woła względne `/api`); zadaniem .NET jest dostarczyć endpointy, których ten front oczekuje.
+
+### Uwaga: module-3 rozszerza kontrakt o auth
+Do tej pory parytet znaczył „odtwórz **istniejące** API 1:1". Od `module-3` dochodzi
+**nowy obszar kontraktu** (uwierzytelnianie): `POST /api/auth/login`, nagłówek
+`Authorization: Bearer`, ochrona endpointów rolami. Bez odwzorowania tego w .NET
+frontend `module-3` nie zadziała (login → 404, brak tokenu na chronionych trasach).
+Mapowanie Spring Security → ASP.NET: rozdz. **16**.
+
+---
+
+## 16. Auth (module-3): Spring Security + JWT → ASP.NET
+
+> Pierwszy moduł przyrostowy (rozdz. 15). Backend NIE przełącza się dynamicznie —
+> uruchamiamy solucję z Javą ALBO z .NET (osobne bazy, osobne sesje). Dlatego token
+> wydaje i waliduje ten sam backend; wymienność tokenów Java↔.NET nie jest wymagana.
+
+### Kontrakt auth (front module-3 już to woła — odtworzyć 1:1)
+- **`POST /api/auth/login`** (publiczny) `{username, password}` →
+  **200** `{token}` (`LoginResponse`) | **401** `ErrorResponse` "Invalid username or password".
+- **JWT (HS256):** `sub`=username, claim **`permissions`** = lista stringów
+  (`["READ","EDIT","PLUGIN_MANAGEMENT"]`), `iat`, `exp` (24h). Klucz: `app.jwt.secret`
+  **Base64-decoded** (jak Java `Base64.getDecoder().decode`).
+- **Front:** token w `localStorage["auth_token"]`, wysyła `Authorization: Bearer <token>`;
+  na **401** czyści token i redirect na `/login` (`client.ts`).
+- **Autoryzacja per endpoint** (z `SecurityConfiguration`):
+  - publiczne: `POST /api/auth/login`, `GET /api/health`, `/assets/**`, wszystkie ścieżki nie-`/api/` (SPA).
+  - **READ**: wszystkie GET na `/api/categories|products|plugins|.../objects|.../data`.
+  - **EDIT**: POST/PUT/DELETE categories+products; PUT/DELETE plugin objects; PUT/DELETE plugin-data.
+  - **PLUGIN_MANAGEMENT**: PUT `/manifest`, PATCH `/enabled`, DELETE `/api/plugins/*`.
+  - brak tokenu → **401** "Authentication required"; brak uprawnienia → **403** "Access denied"
+    (oba kształt `ErrorResponse`).
+
+### Model i seed (migracja 008 — odtworzyć w EF + ten sam seed)
+- `user_seq`; `users` (id, username unique VARCHAR(50), password_hash **VARCHAR(72) BCrypt**,
+  created_at, updated_at); `user_permissions` (user_id FK CASCADE, permission VARCHAR(30),
+  PK złożony). `Permission` enum string: `READ`, `EDIT`, `PLUGIN_MANAGEMENT`.
+- **Seed (context dev) — te same hashe `$2b$10$...` co Java** (te same hasła zadziałają):
+  `viewer`→{READ}, `editor`→{READ,EDIT}, `admin`→{READ,EDIT,PLUGIN_MANAGEMENT}.
+
+### Mapowanie warstw
+| Spring Security (module-3) | .NET / Aj.Api |
+|---|---|
+| `SecurityFilterChain` + `authorizeHttpRequests` | `AddAuthentication().AddJwtBearer()` + `AddAuthorization(policies)` |
+| `JwtAuthenticationFilter` | wbudowany **JwtBearer middleware** (nie pisać własnego filtra) |
+| `JwtTokenProvider` (jjwt) | `Microsoft.IdentityModel.JsonWebTokens` (HS256 gen/val) |
+| `hasAuthority("PERMISSION_READ")` | policy `READ` → `RequireClaim("permissions","READ")` |
+| `BCryptPasswordEncoder` | `BCrypt.Net-Next` (`$2b` kompatybilny — hash z Javy weryfikuje się) |
+| `AuthenticationManager`+`UserDetailsService` | `UserService.Authenticate` (EF lookup + `BCrypt.Verify`) |
+| `User` + `user_permissions` (`@ElementCollection`) | EF `User` + kolekcja permissions |
+| `authenticationEntryPoint`/`accessDeniedHandler` | `JwtBearerEvents` + fallback → `ErrorResponse` (401/403) |
+| Liquibase `008` | EF Migration `Users` (+ seed HasData, setval seq) |
+| FastEndpoints `AllowAnonymous()` / policies | per-endpoint w `Configure()` |
+
+### Pułapki (specyficzne dla .NET auth)
+- **`MapInboundClaims = false`** na JwtBearer — inaczej .NET przemapuje `permissions`/`sub`
+  na długie URI WS-* i policy `RequireClaim("permissions",...)` nie zadziała.
+- **Sekret Base64** — dekodować jak Java (te same bajty klucza HMAC).
+- **BCrypt wariant `$2b`** — `BCrypt.Net-Next` obsługuje; zweryfikować że nie wymusza `$2a`.
+- **401/403 jako `ErrorResponse`**, nie domyślny ASP.NET ProblemDetails (kształt = kontrakt).
+- **Content-Type na GET** — front auth dalej wysyła `application/json` na GET; middleware
+  czyszczący Content-Type (już wdrożony) nadal wymagany.
+- **Kolejność middleware**: `UseAuthentication` → `UseAuthorization` przed `UseFastEndpoints`;
+  publiczne (login/health/assets/SPA) muszą omijać wymóg tokenu.
