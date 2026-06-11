@@ -460,7 +460,7 @@ Rozszerzenie rozdz. 9 — kroki 0 i 10 są NOWE:
 | Moduł oryginału | Zakres | Stan .NET | Tag .NET |
 |-----------------|--------|-----------|----------|
 | `module-2` | bazowy kontrakt API (categories, products, plugins, plugin-data/objects) | ✅ parytet (66/66) | `module-2-dotnet` |
-| `module-3` | **auth: Spring Security + JWT, role/permissions, LoginPage/AuthGuard, plugin ai-description** | 🔲 zmergowany do gałęzi, migracja .NET w toku | — |
+| `module-3` | **auth: Spring Security + JWT, role/permissions, LoginPage/AuthGuard, plugin ai-description** | ✅ backend auth zmigrowany (89/89 oba backendy); plugin ai-description osobno | `module-3-dotnet` |
 | `module-4a` | (do ustalenia po merge) | ⏳ | — |
 | `module-4b` | „Module 4 hardening" (do ustalenia) | ⏳ | — |
 

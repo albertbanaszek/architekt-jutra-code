@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getPlugin, uploadManifest } from "../api/plugins";
 import type { ManifestPayload } from "../api/plugins";
+import { usePluginContext } from "../plugins/PluginContext";
 import { PrimaryButton } from "../components/shared/PrimaryButton";
 
 const labelStyle: React.CSSProperties = {
@@ -32,6 +33,7 @@ const DEFAULT_MANIFEST: ManifestPayload = {
 export function PluginFormPage() {
   const { pluginId } = useParams<{ pluginId: string }>();
   const navigate = useNavigate();
+  const { refetch } = usePluginContext();
   const isEdit = Boolean(pluginId);
 
   const [id, setId] = useState(pluginId ?? "");
@@ -85,6 +87,9 @@ export function PluginFormPage() {
     setLoading(true);
     try {
       await uploadManifest(id.trim(), manifest);
+      // Odśwież kontekst pluginów — inaczej lista i taby produktu pokazują stary
+      // snapshot (nowy plugin widoczny dopiero po przeładowaniu strony).
+      await refetch();
       navigate(`/plugins/${id.trim()}/detail`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save plugin.");

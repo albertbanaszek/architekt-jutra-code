@@ -57,7 +57,7 @@ serwowanie SDK — wszystko zgodne z Javą).
 | Moduł | Zakres | Merge do gałęzi | Migracja .NET | Tag .NET |
 |-------|--------|-----------------|---------------|----------|
 | module-2 | bazowy kontrakt API | (baza gałęzi) | ✅ 66/66 | `module-2-dotnet` |
-| module-3 | auth: Spring Security + JWT, role/permissions, plugin ai-description | ✅ `db7992c` | ✅ 89/89 (oba backendy) | (do otagowania) |
+| module-3 | auth: Spring Security + JWT, role/permissions, plugin ai-description | ✅ `db7992c` | ✅ 89/89 (oba backendy) | `module-3-dotnet` |
 
 ### module-3 — merge wykonany (migracja .NET: TODO)
 Zmergowano tag `module-3` do `feature/net` (commit `db7992c`). Wciągnięty zakres oryginału:
