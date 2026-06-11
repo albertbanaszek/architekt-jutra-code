@@ -78,8 +78,13 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
   PK złożony user_permissions, FK CASCADE), seed 3 userów z tymi samymi hashami i permissionami,
   user_seq=3 po setval. Uwaga: `@ElementCollection<Permission>` → EF nie mapuje kolekcji gołych
   enumów (value type) przez OwnsMany; rozwiązane przez owned entity `UserPermission` (klasa).
-- [ ] **3b. JWT provider** — gen/walidacja HS256 (`Microsoft.IdentityModel.JsonWebTokens`),
-  claim `permissions` jako lista, `sub`=username, exp 24h, sekret `app.jwt.secret` (Base64-decode).
+- [x] **3b. JWT provider** ✅ — `Core/Security/JwtTokenProvider` + `JwtOptions` (sekcja App:Jwt
+  w appsettings, sekret Base64 = ten sam co Java). Gen/walidacja HS256 przez
+  `Microsoft.IdentityModel.JsonWebTokens`; `GenerateToken(username, permissions)` →
+  sub + claim `permissions` (lista stringów) + iat/exp(24h); `ParseTokenAsync` → (username, permissions)
+  albo null. Pakiet `Microsoft.AspNetCore.Authentication.JwtBearer 9.0.8` (potrzebny w 3d).
+  **Zweryfikowane:** header `{alg:HS256,typ:JWT}`, payload `sub/permissions[]/iat/exp` jak Java,
+  round-trip VALID. Drobna różnica: .NET dodaje claim `nbf` (nieszkodliwy, front nie parsuje payloadu).
 - [ ] **3c. Login endpoint** — `POST /api/auth/login` (FastEndpoints `AllowAnonymous`):
   EF lookup → `BCrypt.Verify` → token. 200 `{token}` / 401 `ErrorResponse`.
 - [ ] **3d. JWT bearer + authorization** — `AddJwtBearer` (**`MapInboundClaims=false`**),
