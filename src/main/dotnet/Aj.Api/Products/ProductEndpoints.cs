@@ -1,3 +1,4 @@
+using Aj.Api.Core.Security;
 using FastEndpoints;
 
 namespace Aj.Api.Products;
@@ -20,7 +21,7 @@ public sealed class ListProductsEndpoint(ProductService service)
     public override void Configure()
     {
         Get("/api/products");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(ListProductsRequest req, CancellationToken ct)
@@ -37,7 +38,7 @@ public sealed class GetProductEndpoint(ProductService service)
     public override void Configure()
     {
         Get("/api/products/{id}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -51,7 +52,7 @@ public sealed class CreateProductEndpoint(ProductService service)
     public override void Configure()
     {
         Post("/api/products");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(CreateProductRequest req, CancellationToken ct)
@@ -68,7 +69,7 @@ public sealed class UpdateProductEndpoint(ProductService service)
     public override void Configure()
     {
         Put("/api/products/{id}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(UpdateProductRequest req, CancellationToken ct)
@@ -82,7 +83,7 @@ public sealed class DeleteProductEndpoint(ProductService service)
     public override void Configure()
     {
         Delete("/api/products/{id}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(CancellationToken ct)

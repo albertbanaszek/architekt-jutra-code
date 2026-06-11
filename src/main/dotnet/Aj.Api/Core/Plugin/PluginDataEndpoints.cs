@@ -1,3 +1,4 @@
+using Aj.Api.Core.Security;
 using FastEndpoints;
 
 namespace Aj.Api.Core.Plugin;
@@ -12,7 +13,7 @@ public sealed class GetPluginDataEndpoint(PluginDataService service)
     public override void Configure()
     {
         Get("/api/plugins/{pluginId}/products/{productId}/data");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -30,7 +31,7 @@ public sealed class SetPluginDataEndpoint(PluginDataService service)
     public override void Configure()
     {
         Put("/api/plugins/{pluginId}/products/{productId}/data");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(Dictionary<string, object> data, CancellationToken ct)
@@ -48,7 +49,7 @@ public sealed class RemovePluginDataEndpoint(PluginDataService service)
     public override void Configure()
     {
         Delete("/api/plugins/{pluginId}/products/{productId}/data");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(CancellationToken ct)

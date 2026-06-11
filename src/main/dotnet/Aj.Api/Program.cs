@@ -144,7 +144,9 @@ if (Directory.Exists(hostAssets))
         RequestPath = "/assets",
     });
 }
-app.MapFallbackToFile("index.html");
+// SPA fallback publiczny (jak Java: requestMatchers(!startsWith("/api/")).permitAll()) —
+// bez AllowAnonymous trasy nie-API (/, /login) wpadłyby pod globalną autoryzację.
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Run();
 

@@ -101,9 +101,17 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
   **Zweryfikowane (8081):** istniejące testy 80/80 (infrastruktura pasywna — endpointy wciąż
   AllowAnonymous); poprawny token→200 (rozpoznany), błędny token→200 na anon (nie blokuje bez policy),
   brak→200. Egzekwowanie 401/403 włączy się w 3e (nałożenie policy na endpointy).
-- [ ] **3e. Ochrona endpointów** — przypisać policy do istniejących endpointów wg mapy z
-  `SecurityConfiguration` (GET→READ, mutacje→EDIT, plugin-mgmt→PLUGIN_MANAGEMENT);
-  publiczne: login/health/assets/SPA.
+- [x] **3e. Ochrona endpointów** ✅ — `Policies(...)` na 22 endpointach wg mapy z
+  `SecurityConfiguration`: GET categories/products/plugins/objects/data → READ; mutacje
+  categories/products + PUT/DELETE objects/data → EDIT; manifest/enabled/delete plugin →
+  PLUGIN_MANAGEMENT. Publiczne (AllowAnonymous): login + health. SPA fallback `.AllowAnonymous()`
+  (jak Java permitAll dla nie-/api — bez tego /login wymagałby tokenu w trybie wwwroot).
+  **run-curl.sh rozszerzony**: helper `code` wstrzykuje `Authorization: Bearer` (admin po
+  zalogowaniu — ma komplet uprawnień), `code_as`/`login_token` do testów ról. Sekcja
+  `authorization` (9 asercji): brak tokenu→401 "Authentication required", health publiczny,
+  viewer GET→200/POST→403 "Access denied", editor manifest→403, zły token→401.
+  **89/89 PASS na .NET** (80 pionów z tokenem admina + 9 auth/authorization).
+  Zweryfikowano też (symulacja wwwroot): SPA `/` i `/login` → 200 bez tokenu, `/api/*` → 401.
 - [ ] **3f. Weryfikacja E2E + parytet** — testy kontraktu auth (login 200/401, brak tokenu→401,
   zły permission→403, BCrypt z seedu) na obu backendach; przeklikać front (LoginPage→token→trasy).
 

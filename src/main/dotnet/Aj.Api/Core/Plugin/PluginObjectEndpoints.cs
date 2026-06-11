@@ -1,4 +1,5 @@
 using Aj.Api.Core.Error;
+using Aj.Api.Core.Security;
 using FastEndpoints;
 
 namespace Aj.Api.Core.Plugin;
@@ -33,7 +34,7 @@ public sealed class ListObjectsByEntityEndpoint(PluginObjectService service)
     public override void Configure()
     {
         Get("/api/plugins/{pluginId}/objects");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(ObjectListRequest req, CancellationToken ct)
@@ -56,7 +57,7 @@ public sealed class ListObjectsEndpoint(PluginObjectService service)
     public override void Configure()
     {
         Get("/api/plugins/{pluginId}/objects/{objectType}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(ObjectListRequest req, CancellationToken ct)
@@ -79,7 +80,7 @@ public sealed class GetObjectEndpoint(PluginObjectService service)
     public override void Configure()
     {
         Get("/api/plugins/{pluginId}/objects/{objectType}/{objectId}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -97,7 +98,7 @@ public sealed class SaveObjectEndpoint(PluginObjectService service)
     public override void Configure()
     {
         Put("/api/plugins/{pluginId}/objects/{objectType}/{objectId}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(Dictionary<string, object> data, CancellationToken ct)
@@ -130,7 +131,7 @@ public sealed class DeleteObjectEndpoint(PluginObjectService service)
     public override void Configure()
     {
         Delete("/api/plugins/{pluginId}/objects/{objectType}/{objectId}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(CancellationToken ct)

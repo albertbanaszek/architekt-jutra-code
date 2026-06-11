@@ -1,3 +1,4 @@
+using Aj.Api.Core.Security;
 using FastEndpoints;
 
 namespace Aj.Api.Core.Plugin;
@@ -11,7 +12,7 @@ public sealed class UploadManifestEndpoint(PluginDescriptorService service)
     public override void Configure()
     {
         Put("/api/plugins/{pluginId}/manifest");
-        AllowAnonymous();
+        Policies(AuthPolicies.PluginManagement);
     }
 
     public override async Task HandleAsync(Dictionary<string, object> manifest, CancellationToken ct)
@@ -29,7 +30,7 @@ public sealed class ListPluginsEndpoint(PluginDescriptorService service)
     public override void Configure()
     {
         Get("/api/plugins");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -46,7 +47,7 @@ public sealed class GetPluginEndpoint(PluginDescriptorService service)
     public override void Configure()
     {
         Get("/api/plugins/{pluginId}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -63,7 +64,7 @@ public sealed class DeletePluginEndpoint(PluginDescriptorService service)
     public override void Configure()
     {
         Delete("/api/plugins/{pluginId}");
-        AllowAnonymous();
+        Policies(AuthPolicies.PluginManagement);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -80,7 +81,7 @@ public sealed class SetPluginEnabledEndpoint(PluginDescriptorService service)
     public override void Configure()
     {
         Patch("/api/plugins/{pluginId}/enabled");
-        AllowAnonymous();
+        Policies(AuthPolicies.PluginManagement);
     }
 
     public override async Task HandleAsync(SetEnabledRequest req, CancellationToken ct)

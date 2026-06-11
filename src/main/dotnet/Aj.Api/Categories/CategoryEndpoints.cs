@@ -1,3 +1,4 @@
+using Aj.Api.Core.Security;
 using FastEndpoints;
 
 namespace Aj.Api.Categories;
@@ -12,7 +13,7 @@ public sealed class ListCategoriesEndpoint(CategoryService service)
     public override void Configure()
     {
         Get("/api/categories");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -26,7 +27,7 @@ public sealed class GetCategoryEndpoint(CategoryService service)
     public override void Configure()
     {
         Get("/api/categories/{id}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Read);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
@@ -43,7 +44,7 @@ public sealed class CreateCategoryEndpoint(CategoryService service)
     public override void Configure()
     {
         Post("/api/categories");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(CreateCategoryRequest req, CancellationToken ct)
@@ -61,7 +62,7 @@ public sealed class UpdateCategoryEndpoint(CategoryService service)
     public override void Configure()
     {
         Put("/api/categories/{id}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(UpdateCategoryRequest req, CancellationToken ct)
@@ -78,7 +79,7 @@ public sealed class DeleteCategoryEndpoint(CategoryService service)
     public override void Configure()
     {
         Delete("/api/categories/{id}");
-        AllowAnonymous();
+        Policies(AuthPolicies.Edit);
     }
 
     public override async Task HandleAsync(CancellationToken ct)

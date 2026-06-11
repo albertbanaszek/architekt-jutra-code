@@ -26,15 +26,40 @@ check() {
   fi
 }
 
+# Token autoryzacji wstrzykiwany do każdego żądania (gdy ustawiony). Po zalogowaniu
+# admina (sekcja auth) ustawiamy AUTH_TOKEN=admin — admin ma READ+EDIT+PLUGIN_MANAGEMENT,
+# więc wszystkie piony przechodzą. Endpointy są chronione (module-3), bez tokenu → 401.
+AUTH_TOKEN=""
+
 # http_code METHOD PATH [BODY]
 code() {
   local m="$1" p="$2" b="${3:-}"
+  local auth=()
+  [ -n "$AUTH_TOKEN" ] && auth=(-H "Authorization: Bearer $AUTH_TOKEN")
   if [ -n "$b" ]; then
     curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p" \
-      -H 'Content-Type: application/json' -d "$b"
+      "${auth[@]}" -H 'Content-Type: application/json' -d "$b"
   else
-    curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p"
+    curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p" "${auth[@]}"
   fi
+}
+
+# Jak code(), ale z konkretnym tokenem (do testów 403 — viewer/editor). 4. arg = token.
+code_as() {
+  local m="$1" p="$2" b="${3:-}" t="${4:-}"
+  if [ -n "$b" ]; then
+    curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p" \
+      -H "Authorization: Bearer $t" -H 'Content-Type: application/json' -d "$b"
+  else
+    curl -s -o /tmp/ct-body.json -w '%{http_code}' -X "$m" "$BASE$p" \
+      -H "Authorization: Bearer $t"
+  fi
+}
+
+# zaloguj i zwróć token (echo)
+login_token() {
+  curl -s -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$1\",\"password\":\"$2\"}" | jq -r '.token'
 }
 
 echo "Runner testów kontraktu (curl+jq) → $BASE  [mark=$MARK]"
@@ -80,6 +105,29 @@ check "nieistniejący user → 401" "401" "$c"
 c=$(code POST /api/auth/login '{"username":"admin"}')
 check "brak password → 400" "400" "$c"
 check "fieldErrors.password istnieje" "true" "$(jq -e '.fieldErrors.password' /tmp/ct-body.json >/dev/null 2>&1 && echo true || echo false)"
+
+# ── authorization: ochrona endpointów (401 brak tokenu, 403 brak uprawnienia) ──
+echo "authorization:"
+# brak tokenu na chronionym endpoincie → 401 ErrorResponse (AUTH_TOKEN jeszcze pusty)
+c=$(code GET /api/categories)
+check "GET /api/categories bez tokenu → 401" "401" "$c"
+check "401 message = Authentication required" "Authentication required" "$(jq -r '.message' /tmp/ct-body.json)"
+# health i login publiczne (bez tokenu → działają)
+check "GET /api/health publiczny → 200" "200" "$(code GET /api/health)"
+# viewer (tylko READ): GET działa, ale mutacja → 403
+VIEWER_TOK=$(login_token viewer viewer123)
+check "viewer GET /api/categories → 200" "200" "$(code_as GET /api/categories '' "$VIEWER_TOK")"
+check "viewer POST /api/categories → 403" "403" "$(code_as POST /api/categories '{"name":"x"}' "$VIEWER_TOK")"
+check "403 message = Access denied" "Access denied" "$(jq -r '.message' /tmp/ct-body.json)"
+# editor (READ+EDIT): mutacja OK, ale plugin-management → 403
+EDITOR_TOK=$(login_token editor editor123)
+check "editor PUT manifest (PLUGIN_MANAGEMENT) → 403" "403" "$(code_as PUT "/api/plugins/zzz/manifest" '{"name":"X","url":"http://x"}' "$EDITOR_TOK")"
+# zły token → 401
+check "zły token → 401" "401" "$(code_as GET /api/categories '' 'bad.token.here')"
+
+# Od teraz wszystkie żądania jako admin (READ+EDIT+PLUGIN_MANAGEMENT) — piony przechodzą.
+AUTH_TOKEN=$(login_token admin admin123)
+check "admin token uzyskany" "true" "$([ -n "$AUTH_TOKEN" ] && [ "$AUTH_TOKEN" != "null" ] && echo true || echo false)"
 
 # ── categories: CRUD + 409 + 404 + walidacja ──
 echo "categories:"
