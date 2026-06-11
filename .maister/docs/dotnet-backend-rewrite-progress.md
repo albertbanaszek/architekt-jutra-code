@@ -93,8 +93,14 @@ Konflikt rozwiązany: `application.properties` (zachowano oba bloki — springdo
   **Zweryfikowane na żywo (8081):** admin/viewer/editor → 200+token (BCrypt $2b z seedu pasuje do
   admin123/viewer123/editor123); złe hasło i nieistniejący user → 401 ErrorResponse; brak pola → 400
   fieldErrors. Payload tokenu admin: sub + permissions[] jak Java. Hasła testowe z docs module-3.
-- [ ] **3d. JWT bearer + authorization** — `AddJwtBearer` (**`MapInboundClaims=false`**),
-  policies READ/EDIT/PLUGIN_MANAGEMENT z claimu `permissions`; 401/403 jako `ErrorResponse`.
+- [x] **3d. JWT bearer + authorization** ✅ — `Core/Security/AuthSetup.AddAjAuthentication`:
+  `AddJwtBearer` (**`MapInboundClaims=false`** — inaczej permissions/sub mapują się na URI WS-*),
+  walidacja kluczem z JwtOptions, `RoleClaimType=permissions`. Policy READ/EDIT/PLUGIN_MANAGEMENT
+  (`RequireClaim("permissions", ...)`) w `AuthPolicies`. JwtBearerEvents: OnChallenge→401, OnForbidden
+  →403, oba `ErrorResponse` (ErrorJson.Options). `UseAuthentication/UseAuthorization` przed FastEndpoints.
+  **Zweryfikowane (8081):** istniejące testy 80/80 (infrastruktura pasywna — endpointy wciąż
+  AllowAnonymous); poprawny token→200 (rozpoznany), błędny token→200 na anon (nie blokuje bez policy),
+  brak→200. Egzekwowanie 401/403 włączy się w 3e (nałożenie policy na endpointy).
 - [ ] **3e. Ochrona endpointów** — przypisać policy do istniejących endpointów wg mapy z
   `SecurityConfiguration` (GET→READ, mutacje→EDIT, plugin-mgmt→PLUGIN_MANAGEMENT);
   publiczne: login/health/assets/SPA.

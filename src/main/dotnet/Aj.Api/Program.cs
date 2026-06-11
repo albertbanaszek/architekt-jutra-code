@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aj.Api.Categories;
 using Aj.Api.Core.Error;
+using Aj.Api.Core.Security;
 using Aj.Api.Data;
 using Aj.Api.Products;
 using FastEndpoints;
@@ -49,6 +50,9 @@ builder.Services.Configure<Aj.Api.Core.Security.JwtOptions>(
 builder.Services.AddSingleton<Aj.Api.Core.Security.JwtTokenProvider>();
 builder.Services.AddScoped<Aj.Api.Users.UserService>();
 
+// JWT bearer (walidacja tokenu) + policy READ/EDIT/PLUGIN_MANAGEMENT (= SecurityConfiguration).
+builder.Services.AddAjAuthentication(builder.Configuration);
+
 // OpenTelemetry — traces + metrics (auto-instrumentacja ASP.NET Core, EF Core).
 // Eksport OTLP aktywny tylko gdy ustawiono OTEL_EXPORTER_OTLP_ENDPOINT.
 builder.Services
@@ -89,6 +93,12 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+
+// Uwierzytelnianie (JWT bearer) + autoryzacja (policy). Przed FastEndpoints, by token
+// był rozpoznany i policy egzekwowane na endpointach. Publiczne trasy (login/health/
+// assets/SPA) oznaczone AllowAnonymous na endpointach / serwowane statycznie.
+app.UseAuthentication();
+app.UseAuthorization();
 
 // FastEndpoints — camelCase JSON, by kontrakt zgadzał się z backendem Java.
 // (Java/Jackson serializuje camelCase: photoUrl, pluginData, createdAt — to część kontraktu.)
