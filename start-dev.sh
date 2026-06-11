@@ -18,6 +18,9 @@ if [ "$BACKEND" = "dotnet" ]; then
 else
   export BACKEND_PORT=8080
 fi
+# Origin, z którego pluginy ładują SDK i style (/assets/*). Vite podstawia
+# %VITE_HOST_ORIGIN% w index.html pluginów; ta zmienna nadpisuje ich .env.
+export VITE_HOST_ORIGIN="http://localhost:${BACKEND_PORT}"
 echo "Backend: $BACKEND (port $BACKEND_PORT)"
 
 # --- Docker Compose ---

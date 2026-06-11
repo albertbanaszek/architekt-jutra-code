@@ -67,6 +67,23 @@ var app = builder.Build();
 // Wyjątki domenowe → ErrorResponse (przez GlobalExceptionHandler).
 app.UseExceptionHandler();
 
+// Front (wspólny dla Javy i .NET) wysyła Content-Type: application/json na KAŻDYM
+// żądaniu, też na GET/DELETE bez body. FastEndpoints wtedy próbuje zdeserializować
+// puste body jako JSON i zwraca 400 ("input does not contain any JSON tokens").
+// Spring/Java to tolerował. Dla parytetu czyścimy Content-Type, gdy żądanie nie ma
+// body (GET/DELETE lub Content-Length 0), zanim FastEndpoints zacznie bindować.
+app.Use(async (ctx, next) =>
+{
+    if (!HttpMethods.IsPost(ctx.Request.Method)
+        && !HttpMethods.IsPut(ctx.Request.Method)
+        && !HttpMethods.IsPatch(ctx.Request.Method)
+        && (ctx.Request.ContentLength is null or 0))
+    {
+        ctx.Request.ContentType = null;
+    }
+    await next();
+});
+
 // FastEndpoints — camelCase JSON, by kontrakt zgadzał się z backendem Java.
 // (Java/Jackson serializuje camelCase: photoUrl, pluginData, createdAt — to część kontraktu.)
 app.UseFastEndpoints(c =>
@@ -97,6 +114,20 @@ app.UseFastEndpoints(c =>
 // SpaForwardController). /api obsługują endpointy; brak trafienia → 404 (nie fallback).
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+// Assety hosta serwowane pod /assets (plugin-sdk.js, plugin-ui.css) — pluginy
+// ładują je z tego origin. Współdzielony katalog z Javą (src/main/resources/static/assets),
+// więc parytet bez duplikowania plików.
+var hostAssets = Path.GetFullPath(
+    Path.Combine(builder.Environment.ContentRootPath, "..", "..", "resources", "static", "assets"));
+if (Directory.Exists(hostAssets))
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(hostAssets),
+        RequestPath = "/assets",
+    });
+}
 app.MapFallbackToFile("index.html");
 
 app.Run();
