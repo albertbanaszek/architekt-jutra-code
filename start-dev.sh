@@ -18,9 +18,15 @@ if [ "$BACKEND" = "dotnet" ]; then
 else
   export BACKEND_PORT=8080
 fi
-# Origin, z którego pluginy ładują SDK i style (/assets/*). Vite podstawia
-# %VITE_HOST_ORIGIN% w index.html pluginów; ta zmienna nadpisuje ich .env.
-export VITE_HOST_ORIGIN="http://localhost:${BACKEND_PORT}"
+# Origin hosta (backend), z którym gadają pluginy. Wywodzony z wybranego backendu,
+# więc przełączenie java <-> dotnet automatycznie przekierowuje wszystkie pluginy.
+HOST_ORIGIN="http://localhost:${BACKEND_PORT}"
+# Pluginy Vite (warehouse, box-size): podstawiają %VITE_HOST_ORIGIN% w index.html (ładowanie /assets/*).
+export VITE_HOST_ORIGIN="$HOST_ORIGIN"
+# Plugin Next.js (ai-description): frontend ładuje SDK z NEXT_PUBLIC_HOST_ORIGIN,
+# a jego backend (server-sdk) woła host API pod HOST_BASE_URL.
+export NEXT_PUBLIC_HOST_ORIGIN="$HOST_ORIGIN"
+export HOST_BASE_URL="$HOST_ORIGIN"
 echo "Backend: $BACKEND (port $BACKEND_PORT)"
 
 # --- Docker Compose ---
