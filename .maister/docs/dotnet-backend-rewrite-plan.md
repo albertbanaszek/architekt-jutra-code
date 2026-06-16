@@ -440,7 +440,6 @@ Rozszerzenie rozdz. 9 — kroki 0 i 10 są NOWE:
 10. **CI parytetu**: pipeline uruchamiający testy kontraktu na Java(8080) i .NET(8081),
     + wykrywanie zmian w `openapi.yaml`.
 11. **Cutover** (gdy parytet pełny): usunięcie Javy, przeniesienie generacji kontraktu na .NET.
-```
 
 ---
 
